@@ -51,6 +51,7 @@
   gEfiSecurityPkgTokenSpaceGuid.PcdTpmInstanceGuid       ## CONSUMES # SOMETIMES_PRODUCES
   gMsvmPkgTokenSpaceGuid.PcdTpmEnabled                   ## CONSUMES
   gMsvmPkgTokenSpaceGuid.PcdTpmLocalityRegsEnabled       ## CONSUMES
+  gMsvmPkgTokenSpaceGuid.PcdTpmLargeBuffersEnabled       ## CONSUMES
 
 [Depex]
   gEfiPeiMasterBootModePpiGuid                           ## This is published by PlatformPei, so this ensures that all config is done first.
