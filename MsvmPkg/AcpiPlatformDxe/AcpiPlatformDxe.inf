@@ -24,6 +24,7 @@
     wdat.c
 
 [Sources.AARCH64]
+    Gtdt.c
     Oem0AArch64.c
 
 [Sources.X64]
@@ -54,6 +55,9 @@
 
 [Guids]
     gAcpiReplacementTableHobGuid                      ## CONSUMES
+
+[Guids.AARCH64]
+    gArmTokenSpaceGuid
 
 [Protocols]
     gEfiAcpiTableProtocolGuid                     ## CONSUMES
@@ -97,6 +101,12 @@
 
 [Pcd.X64]
     gMsvmPkgTokenSpaceGuid.PcdAcpiMadtMpMailBoxAddress          ## PRODUCES
+
+[Pcd.AARCH64]
+    gArmTokenSpaceGuid.PcdArmArchTimerIntrNum        ## CONSUMES
+    gArmTokenSpaceGuid.PcdArmArchTimerVirtIntrNum    ## CONSUMES
+    gArmTokenSpaceGuid.PcdArmArchTimerHypIntrNum     ## CONSUMES
+    gArmTokenSpaceGuid.PcdArmArchTimerHypVirtIntrNum ## CONSUMES
 
 [Depex]
     gEfiAcpiTableProtocolGuid

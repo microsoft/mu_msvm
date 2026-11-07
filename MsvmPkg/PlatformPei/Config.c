@@ -1764,6 +1764,29 @@ Return Value:
           );
         break;
       }
+ #if defined (MDE_CPU_AARCH64)
+      case UefiConfigArm64Interrupts:
+      {
+        UEFI_CONFIG_ARM64_INTERRUPTS  *interrupts = (UEFI_CONFIG_ARM64_INTERRUPTS *)header;
+        FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR_IF_FALSE (header->Length == sizeof (*interrupts));
+
+        FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR_IF_FALSE (interrupts->CNTP == 19 || interrupts->CNTP == 30);
+        FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR_IF_FALSE (interrupts->CNTV == 20 || interrupts->CNTV == 27);
+        FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR_IF_FALSE (interrupts->CNTHP == 21 || interrupts->CNTHP == 26);
+        FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR_IF_FALSE (interrupts->CNTHV == 0 || interrupts->CNTHV == 28);
+        FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR_IF_FALSE (interrupts->GicMaintenance == 0 || interrupts->GicMaintenance == 25);
+
+        //
+        // Communicate interrupt config via PCD.
+        // GicMaintenance is in MADT (signature "ACPI") created by vmwp, ignored here.
+        //
+        PEI_FAIL_FAST_IF_FAILED (PcdSet32S (PcdArmArchTimerIntrNum, interrupts->CNTP));
+        PEI_FAIL_FAST_IF_FAILED (PcdSet32S (PcdArmArchTimerVirtIntrNum, interrupts->CNTV));
+        PEI_FAIL_FAST_IF_FAILED (PcdSet32S (PcdArmArchTimerHypIntrNum, interrupts->CNTHP));
+        PEI_FAIL_FAST_IF_FAILED (PcdSet32S (PcdArmArchTimerHypVirtIntrNum, interrupts->CNTHV));
+        break;
+      }
+ #endif
     }
 
     calculatedConfigSize += header->Length;
