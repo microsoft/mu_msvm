@@ -1,15 +1,25 @@
 # UEFI Debugging
 
-This guide covers interactive UEFI debugging using the MU Feature Debugger with WinDbg.
+This guide covers interactive UEFI debugging for MsvmPkg.
+
+## Patina Debugging
+
+For the Patina DXE core, see these upstream resources:
+
+- [Patina debugger README](https://github.com/OpenDevicePartnership/patina/blob/main/core/patina_debugger/README.md)
+- [WinDbg example](https://opendevicepartnership.github.io/patina/dev/debugging/windbg_example.html)
+- [Source debugging training video](https://opendevicepartnership.github.io/patina/training_videos.html#source-debugging)
+
+TODO: Expand this guide with MsvmPkg-specific Patina build, connection, and symbol-loading instructions.
 
 ## Overview
 
-MsvmPkg uses the MU Feature Debugger for interactive UEFI debugging. Full documentation can be found [here](https://github.com/microsoft/mu_feature_debugger/blob/HEAD/DebuggerFeaturePkg/Readme.md?plain=1).
+The remaining sections describe the MU Feature Debugger workflow for firmware built with the legacy C DXE core. Full documentation can be found [here](https://github.com/microsoft/mu_feature_debugger/blob/HEAD/DebuggerFeaturePkg/Readme.md?plain=1).
 
 ## Prerequisites
 
 - **WinDbg:** Must be installed on your system. Documentation available [here](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/)
-- **Debug-enabled firmware:** Build with `BLD_*_DEBUGGER_ENABLED=1` (see [BUILDING.md](BUILDING.md#debug-enabled-build))
+- **Debug-enabled legacy C core firmware:** Build with `BLD_*_USE_LEGACY_C_CORE=TRUE BLD_*_DEBUGGER_ENABLED=1` (see [BUILDING.md](BUILDING.md#debug-and-serial-builds))
 
 ## Shared Setup
 
