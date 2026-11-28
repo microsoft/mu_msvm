@@ -62,11 +62,15 @@
     PeiServicesTablePointerLib
     PcdLib
     ResourcePublicationLib
+    PlatformConfigLib
 
 [LibraryClasses.X64]
     PlatformTimerLib
     HostVisibilityLib
     MtrrLib
+
+[Packages.X64]
+    VmPlatformPkg/VmPlatformPkg.dec
 
 [LibraryClasses.AARCH64]
     ArmLib

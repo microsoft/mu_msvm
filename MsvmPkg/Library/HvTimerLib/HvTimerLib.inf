@@ -31,3 +31,6 @@
     IoLib
     PlatformTimerLib
 
+[Packages.X64]
+    VmPlatformPkg/VmPlatformPkg.dec
+

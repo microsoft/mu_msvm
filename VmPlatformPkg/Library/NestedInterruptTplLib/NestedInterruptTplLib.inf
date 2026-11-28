@@ -24,7 +24,7 @@
 
 [Packages]
   MdePkg/MdePkg.dec
-  MsvmPkg/MsvmPkg.dec
+  VmPlatformPkg/VmPlatformPkg.dec
 
 [LibraryClasses]
   BaseLib

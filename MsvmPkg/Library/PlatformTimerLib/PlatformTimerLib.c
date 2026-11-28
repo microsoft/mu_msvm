@@ -6,9 +6,9 @@
 **/
 #include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
-#include <Library/PcdLib.h>
+#include <MsvmPlatformTimer.h>
+#include <Library/PlatformConfigLib.h>
 #include <Library/PlatformTimerLib.h>
-#include <UefiConstants.h>
 
 STATIC BOOLEAN                            mInitialized;
 STATIC BOOLEAN                            mGeneric;
@@ -20,10 +20,10 @@ GetPlatformTimerInformation (
   VOID
   )
 {
-  UINT32      Features;
-  UINT32      Interface;
-  UINT64      ConfigAddress;
-  EFI_STATUS  Status;
+  UINT32                             Features;
+  UINT32                             Interface;
+  CONST UEFI_CONFIG_STRUCTURE_COUNT  *ConfigBlob;
+  EFI_STATUS                         Status;
 
   if (!mInitialized) {
     AsmCpuid (1, NULL, NULL, &Features, NULL);
@@ -33,12 +33,11 @@ GetPlatformTimerInformation (
     }
 
     if (Interface != SIGNATURE_32 ('H', 'v', '#', '1')) {
-      ConfigAddress = FixedPcdGet64 (PcdFdBaseAddress) +
-                      FixedPcdGet32 (PcdFdSize) +
-                      SIZE_4KB * MISC_PAGE_COUNT_TOTAL;
+      ConfigBlob = (CONST VOID *)(UINTN)GetPlatformConfigBlobAddress ();
+      // The loader guarantees this entire declared extent is readable at SEC entry.
       Status = ParsePlatformTimerInformation (
-                 (CONST VOID *)(UINTN)ConfigAddress,
-                 sizeof (UEFI_CONFIG_STRUCTURE_COUNT) + sizeof (mInformation),
+                 ConfigBlob,
+                 ConfigBlob->TotalConfigBlobSize,
                  &mInformation
                  );
       if (EFI_ERROR (Status)) {
@@ -53,4 +52,21 @@ GetPlatformTimerInformation (
   }
 
   return mGeneric ? &mInformation : NULL;
+}
+
+EFI_STATUS
+EFIAPI
+GetPlatformLocalApicTimerFrequency (
+  OUT UINT32  *Frequency
+  )
+{
+  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Information;
+
+  Information = GetPlatformTimerInformation ();
+  if (Information == NULL) {
+    return EFI_UNSUPPORTED;
+  }
+
+  *Frequency = Information->ApicFrequency;
+  return EFI_SUCCESS;
 }

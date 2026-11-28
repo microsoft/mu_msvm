@@ -16,7 +16,7 @@
 #include <Library/DebugLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #if defined (MDE_CPU_X64)
-  #include <Library/PlatformTimerLib.h>
+  #include <MsvmPlatformTimer.h>
 #endif
 
 EFI_STATUS

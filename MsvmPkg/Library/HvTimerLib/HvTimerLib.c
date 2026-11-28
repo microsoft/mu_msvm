@@ -13,7 +13,7 @@
 #include <Library/IoLib.h>
 #include <Library/DebugLib.h>
 #if defined (MDE_CPU_X64)
-  #include <Library/PlatformTimerLib.h>
+  #include <MsvmPlatformTimer.h>
 #endif
 
 #if defined (MDE_CPU_AARCH64)

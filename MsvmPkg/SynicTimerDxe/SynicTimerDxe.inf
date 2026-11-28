@@ -32,6 +32,9 @@
 [LibraryClasses.X64]
     PlatformTimerLib
 
+[Packages.X64]
+    VmPlatformPkg/VmPlatformPkg.dec
+
 [Protocols]
     gEfiTimerArchProtocolGuid       ## PRODUCES
     gEfiHvProtocolGuid              ## CONSUMES

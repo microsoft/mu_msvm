@@ -30,8 +30,9 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/HobLib.h>
 #include <Library/SafeIntLib.h>
+#include <Library/PlatformConfigLib.h>
 #if defined (MDE_CPU_X64)
-  #include <Library/PlatformTimerLib.h>
+  #include <MsvmPlatformTimer.h>
 #endif
 #include <AcpiReplacementTable.h>
 #include "AllowNamelessAggregate.h"
@@ -611,22 +612,7 @@ Return Value:
 
 --*/
 {
- #if defined (MDE_CPU_X64)
-  //
-  // On X64, the config blob starts after the end of the firmware, and after
-  // some misc. pages (including space for the pagetables and GDT entries).
-  //
-  UINT64  configBlobBase =
-    PcdGet64 (PcdFdBaseAddress) +
-    PcdGet32 (PcdFdSize) +
-    SIZE_4KB * MISC_PAGE_COUNT_TOTAL;
- #elif defined (MDE_CPU_AARCH64)
-  //
-  // On AARCH64, the config blob starts after the end of the firmware, and
-  // after the pagetables and stack/heap, at the start of system ram.
-  //
-  UINT64  configBlobBase = PcdGet64 (PcdSystemMemoryBaseAddress);
- #endif
+  UINT64  configBlobBase = GetPlatformConfigBlobAddress ();
 
   DEBUG ((DEBUG_VERBOSE, "ConfigBlobBase: 0x%lx\n", configBlobBase));
 
@@ -1357,10 +1343,9 @@ Return Value:
  #if defined (MDE_CPU_X64)
         CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Information = GetPlatformTimerInformation ();
         if ((Information == NULL) ||
-            (header != (UEFI_CONFIG_HEADER *)((UINT8 *)configCount + sizeof (*configCount))) ||
             (CompareMem (Information, header, sizeof (*Information)) != 0))
         {
-          DEBUG ((DEBUG_ERROR, "Invalid or misplaced X64 timer information\n"));
+          DEBUG ((DEBUG_ERROR, "Invalid X64 timer information\n"));
           FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
         }
 

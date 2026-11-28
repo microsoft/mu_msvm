@@ -1,5 +1,5 @@
 /** @file
-  Loader-supplied X64 timer configuration available before PEI services.
+  MSVM loader-supplied X64 timer configuration available before PEI services.
 
   Copyright (c) Microsoft Corporation.
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -9,6 +9,17 @@
 #include <Uefi.h>
 #include <BiosInterface.h>
 
+/**
+  Find one timer record anywhere in a bounded configuration blob.
+
+  Validates record framing, count, lengths and clock values without PEI
+  services. Unknown records are skipped. Duplicate timer records are rejected.
+  Information is updated only on success.
+
+  @param[in]  ConfigBlob     Readable blob beginning with StructureCount.
+  @param[in]  AvailableSize  Number of readable bytes supplied by the caller.
+  @param[out] Information    Validated timer information.
+**/
 EFI_STATUS
 EFIAPI
 ParsePlatformTimerInformation (

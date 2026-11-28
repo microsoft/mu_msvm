@@ -50,7 +50,7 @@ Existing release assets retain their names. Archive contents are unchanged.
 
 ## Experimental Unenlightened X64 Timers
 
-The legacy C core can use loader-supplied TSC and local APIC frequencies instead
+X64 firmware can use loader-supplied TSC and local APIC frequencies instead
 of the Hyper-V reference counter and SynIC timer. Build one image without a
 frequency-specific macro:
 
@@ -58,12 +58,22 @@ frequency-specific macro:
 stuart_build -c MsvmPkg/PlatformBuild.py TARGET=RELEASE TOOL_CHAIN_TAG=CLANGPDB BLD_*_USE_LEGACY_C_CORE=TRUE
 ```
 
-The loader places `UEFI_CONFIG_X64_TIMER_INFORMATION` (type `0x29`, 24 bytes)
-immediately after the configuration blob's `StructureCount` record. It contains
+The loader supplies `UEFI_CONFIG_X64_TIMER_INFORMATION` (type `0x29`, 24 bytes)
+anywhere after the configuration blob's `StructureCount` record. It contains
 a 64-bit TSC frequency, a 32-bit undivided local APIC frequency, and a zero
 reserved field. Both frequencies are in Hz and must match the platform. TSC
 must be at least 10 MHz and an exact multiple of 10 MHz; APIC must be nonzero.
 The firmware validates and captures these inputs without PEI services.
+
+Before SEC entry, the loader must populate the complete configuration blob,
+make all `StructureCount.TotalConfigBlobSize` bytes readable through the
+initial firmware mapping, and preserve the blob unchanged for the firmware's
+lifetime. `PlatformConfigLib` provides the same phase-independent address to
+SEC-time timer consumers and PEI. The early reader walks only record headers,
+checks their lengths and the total count/size, skips unrelated records, and
+rejects missing, duplicate, or malformed timer input. It relies on the loader's
+readable-extent guarantee; it does not discover RAM backing. PEI subsequently
+validates the complete configuration and checks the captured timer values.
 
 OpenVMM queries the guest-visible clocks from its `virt` backend and supplies
 this record automatically:
@@ -74,16 +84,20 @@ this record automatically:
 
 Strudel reports a 1 GHz TSC and a 100 MHz undivided local APIC clock. Backends
 that cannot report both clocks cannot use this unenlightened profile.
-The record requires firmware interface 2.1 and the
-`MSVM_FIRMWARE_VERSION_FLAG_X64_TIMER_CONFIG` capability. Only X64 legacy-C
-builds advertise that capability. Hyper-V launches retain their reference
+The record requires X64 firmware interface 2.1 within supported major 2.
+Support is platform functionality, independent of DXE core selection; there
+is no separate timer capability bit. Hyper-V launches retain their reference
 counter and SynIC timer, with no timer record. Unenlightened X64 fails explicitly
 when its clock input is missing or malformed. The old
 `BLD_*_GENERIC_TSC_FREQUENCY` build option has been removed.
 This remains a bring-up profile, not general PC support or a boot qualification.
 
-The local APIC driver and nested interrupt/TPL support retain their BSD notices
-and come from EDK2 commit `17f52bba035cfa5a18b8a8bf3e88e46bcb0da069`.
+The local APIC driver and nested interrupt/TPL support live in
+[`VmPlatformPkg`](VmPlatformPkg/README.md), retain their BSD notices, and come
+from EDK2 commit `17f52bba035cfa5a18b8a8bf3e88e46bcb0da069`. MSVM-specific
+timer configuration parsing and the `PlatformTimerLib` implementation remain
+in `MsvmPkg`. AArch64 already uses the architectural virtual counter and timer
+and does not need the X64 record.
 
 The early parser has host-only tests. On ARM64 Linux, run:
 

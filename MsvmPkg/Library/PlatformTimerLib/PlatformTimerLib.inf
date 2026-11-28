@@ -17,12 +17,9 @@
 [Packages]
   MdePkg/MdePkg.dec
   MsvmPkg/MsvmPkg.dec
+  VmPlatformPkg/VmPlatformPkg.dec
 
 [LibraryClasses]
   BaseLib
   DebugLib
-  PcdLib
-
-[FixedPcd]
-  gMsvmPkgTokenSpaceGuid.PcdFdBaseAddress
-  gMsvmPkgTokenSpaceGuid.PcdFdSize
+  PlatformConfigLib

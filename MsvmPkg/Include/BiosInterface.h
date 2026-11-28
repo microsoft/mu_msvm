@@ -727,8 +727,10 @@ typedef struct _UEFI_CONFIG_PROCESSOR_INFORMATION {
   UINT32                ThreadsPerProcessor;
 } UEFI_CONFIG_PROCESSOR_INFORMATION;
 
-// Optional X64 timer profile, immediately following StructureCount so SEC
-// can read it before the PEI PCD service exists. Frequencies are in Hz.
+// Optional X64 timer profile, required for unenlightened X64. Frequencies are
+// in Hz. The record may appear anywhere after StructureCount. The loader must
+// populate and map the entire immutable blob before SEC entry, so clocks can
+// be read before PEI services exist.
 typedef struct _UEFI_CONFIG_X64_TIMER_INFORMATION {
   UEFI_CONFIG_HEADER    Header;
   UINT64                TscFrequency;

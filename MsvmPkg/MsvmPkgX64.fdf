@@ -224,7 +224,7 @@ INF MsvmPkg/PlatformDeviceStateHelper/PlatformDeviceStateHelper.inf
 INF MsvmPkg/SerialDxe/SerialDxe.inf
 INF MsvmPkg/SmbiosPlatformDxe/SmbiosPlatformDxe.inf
 INF MsvmPkg/StorvscDxe/StorvscDxe.inf
-INF MsvmPkg/GenericLocalApicTimerDxe/LocalApicTimerDxe.inf
+INF VmPlatformPkg/GenericLocalApicTimerDxe/LocalApicTimerDxe.inf
 INF MsvmPkg/SynicTimerDxe/SynicTimerDxe.inf
 INF MsvmPkg/SynthKeyDxe/SynthKeyDxe.inf
 INF MsvmPkg/VariableDxe/VariableDxe.inf

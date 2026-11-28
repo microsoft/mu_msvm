@@ -136,7 +136,8 @@
   StackCheckLib|MdePkg/Library/StackCheckLib/StackCheckLib.inf
   SynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
   TimerLib|MsvmPkg/Library/HvTimerLib/HvTimerLib.inf
-  NestedInterruptTplLib|MsvmPkg/Library/NestedInterruptTplLib/NestedInterruptTplLib.inf
+  NestedInterruptTplLib|VmPlatformPkg/Library/NestedInterruptTplLib/NestedInterruptTplLib.inf
+  PlatformConfigLib|MsvmPkg/Library/PlatformConfigLib/PlatformConfigLib.inf
   PlatformTimerLib|MsvmPkg/Library/PlatformTimerLib/PlatformTimerLib.inf
   Tpm2HelpLib|SecurityPkg/Library/Tpm2HelpLib/Tpm2HelpLib.inf
   SortLib|MdeModulePkg/Library/BaseSortLib/BaseSortLib.inf
@@ -963,7 +964,7 @@
   MsvmPkg/PlatformDeviceStateHelper/PlatformDeviceStateHelper.inf
   MsvmPkg/SmbiosPlatformDxe/SmbiosPlatformDxe.inf
   MsvmPkg/StorvscDxe/StorvscDxe.inf
-  MsvmPkg/GenericLocalApicTimerDxe/LocalApicTimerDxe.inf
+  VmPlatformPkg/GenericLocalApicTimerDxe/LocalApicTimerDxe.inf
   MsvmPkg/SynicTimerDxe/SynicTimerDxe.inf
   MsvmPkg/SynthKeyDxe/SynthKeyDxe.inf
   MsvmPkg/VariableDxe/VariableDxe.inf

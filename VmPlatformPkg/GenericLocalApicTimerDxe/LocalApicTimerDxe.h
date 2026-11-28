@@ -20,7 +20,6 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
 #include <Library/LocalApicLib.h>
-#include <Library/PcdLib.h>
 
 // The default timer tick duration is set to 10 ms = 100000 100 ns units
 //

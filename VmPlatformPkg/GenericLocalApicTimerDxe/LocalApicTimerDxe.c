@@ -317,24 +317,21 @@ TimerDriverInitialize (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  EFI_STATUS                               Status;
-  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Information;
+  EFI_STATUS  Status;
 
   //
   // Initialize the pointer to our notify function.
   //
   mTimerNotifyFunction = NULL;
 
-  Information = GetPlatformTimerInformation ();
-  if (Information == NULL) {
-    return EFI_UNSUPPORTED;
+  Status = GetPlatformLocalApicTimerFrequency (&mTimerFrequency);
+  if (EFI_ERROR (Status)) {
+    return Status;
   }
-
-  mTimerFrequency = Information->ApicFrequency;
 
   DEBUG ((
     DEBUG_INFO,
-    "%a: loader local APIC timer frequency %u Hz\n",
+    "%a: platform local APIC timer frequency %u Hz\n",
     __func__,
     mTimerFrequency
     ));

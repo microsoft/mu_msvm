@@ -1,0 +1,28 @@
+## @file
+# Phase-independent loader configuration address.
+# Copyright (c) Microsoft Corporation.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = PlatformConfigLib
+  FILE_GUID = 0905a315-7ced-4912-9df2-72509cc98ab9
+  MODULE_TYPE = BASE
+  LIBRARY_CLASS = PlatformConfigLib
+
+[Sources]
+  PlatformConfigLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MsvmPkg/MsvmPkg.dec
+
+[LibraryClasses]
+  PcdLib
+
+[FixedPcd.X64]
+  gMsvmPkgTokenSpaceGuid.PcdFdBaseAddress
+  gMsvmPkgTokenSpaceGuid.PcdFdSize
+
+[FixedPcd.AARCH64]
+  gMsvmPkgTokenSpaceGuid.PcdSystemMemoryBaseAddress

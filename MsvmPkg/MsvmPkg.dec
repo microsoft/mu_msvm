@@ -16,8 +16,7 @@
   Include
 
 [LibraryClasses]
-  NestedInterruptTplLib|Include/Library/NestedInterruptTplLib.h
-  PlatformTimerLib|Include/Library/PlatformTimerLib.h
+  PlatformConfigLib|Include/Library/PlatformConfigLib.h
 
 [Guids]
   gMsvmPkgTokenSpaceGuid          = {0x140121ab, 0x5f7a, 0x439e, {0x86, 0x29, 0x98, 0x29, 0xb2, 0xfd, 0x26, 0x76}}
