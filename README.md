@@ -48,7 +48,7 @@ using the former `-patina` suffix should switch to the unsuffixed names. Consume
 using boolean-suffixed names must also update their selection for new releases.
 Existing release assets retain their names. Archive contents are unchanged.
 
-## Experimental Unenlightened X64 Timers
+## Unenlightened X64 Timers
 
 X64 firmware can use loader-supplied TSC and local APIC frequencies instead
 of the Hyper-V reference counter and SynIC timer. Build one image without a
@@ -90,7 +90,6 @@ is no separate timer capability bit. Hyper-V launches retain their reference
 counter and SynIC timer, with no timer record. Unenlightened X64 fails explicitly
 when its clock input is missing or malformed. The old
 `BLD_*_GENERIC_TSC_FREQUENCY` build option has been removed.
-This remains a bring-up profile, not general PC support or a boot qualification.
 
 The local APIC driver and nested interrupt/TPL support live in
 [`VmPlatformPkg`](VmPlatformPkg/README.md), retain their BSD notices, and come
