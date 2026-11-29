@@ -12,7 +12,7 @@
 /**
   Validate ordinary X64 platform and timer configuration without services.
 
-  An absent platform record selects Hyper-V. Disabling Hyper-V requires valid
+  A clear or absent HvDisabled flag selects Hyper-V. Disabling Hyper-V requires valid
   timer information. Records may appear in any order; duplicates and malformed
   records are rejected. Both outputs are updated only on success. Information
   is zeroed when no timer record is present.
@@ -46,7 +46,7 @@ ParsePlatformTimerInformation (
   );
 
 // NULL selects Hyper-V. CVMs retain their existing configuration path;
-// ordinary X64 uses the loader platform record, defaulting to Hyper-V.
+// ordinary X64 uses the loader HvDisabled flag, defaulting to Hyper-V.
 CONST UEFI_CONFIG_X64_TIMER_INFORMATION *
 EFIAPI
 GetPlatformTimerInformation (

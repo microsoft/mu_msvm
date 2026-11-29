@@ -17,14 +17,14 @@ TestPlatformConfiguration (
 {
   struct {
     UEFI_CONFIG_STRUCTURE_COUNT          Count;
-    UEFI_CONFIG_PLATFORM_INFORMATION     Platform;
+    UEFI_CONFIG_FLAGS                    Flags;
     UEFI_CONFIG_X64_TIMER_INFORMATION    Timer;
   } Blob = {
     {
       { UefiConfigStructureCount,      sizeof (UEFI_CONFIG_STRUCTURE_COUNT)       }, 3,          56
     },
     {
-      { UefiConfigPlatformInformation, sizeof (UEFI_CONFIG_PLATFORM_INFORMATION)  }, 0,          0
+      { UefiConfigFlags,               sizeof (UEFI_CONFIG_FLAGS)                 }, { 0 }
     },
     {
       { UefiConfigX64TimerInformation, sizeof (UEFI_CONFIG_X64_TIMER_INFORMATION) }, 1000000000, 100000000, 0
@@ -36,31 +36,38 @@ TestPlatformConfiguration (
   UINT64                             Storage[sizeof (Blob) / sizeof (UINT64)];
 
   struct {
-    UEFI_CONFIG_STRUCTURE_COUNT         Count;
-    UEFI_CONFIG_PLATFORM_INFORMATION    Platform[2];
+    UEFI_CONFIG_STRUCTURE_COUNT    Count;
+    UEFI_CONFIG_FLAGS              Flags[2];
   } Duplicate = {
     {
-      { UefiConfigStructureCount,      sizeof (UEFI_CONFIG_STRUCTURE_COUNT)      }, 3, 48
+      { UefiConfigStructureCount, sizeof (UEFI_CONFIG_STRUCTURE_COUNT) }, 3, 48
     },
     {
       {
-        { UefiConfigPlatformInformation, sizeof (UEFI_CONFIG_PLATFORM_INFORMATION) }, 1, 0
+        { UefiConfigFlags,          sizeof (UEFI_CONFIG_FLAGS)           }, { 0 }
       },
       {
-        { UefiConfigPlatformInformation, sizeof (UEFI_CONFIG_PLATFORM_INFORMATION) }, 1, 0
+        { UefiConfigFlags,          sizeof (UEFI_CONFIG_FLAGS)           }, { 0 }
       }
     }
   };
 
-  _Static_assert (sizeof (Blob.Platform) == 16, "platform wire layout");
-  for (UINTN PlatformFirst = 0; PlatformFirst < 2; PlatformFirst++) {
+  _Static_assert (sizeof (Blob.Flags) == 16, "flags wire layout");
+  Blob.Flags.Flags.HvDisabled = 1;
+  UINT64  WireFlags;
+
+  memcpy (&WireFlags, &Blob.Flags.Flags, sizeof (WireFlags));
+  assert (WireFlags == (1ULL << 34));
+  Blob.Flags.Flags.SerialControllersEnabled = 1;
+  Blob.Flags.Flags.Reserved                 = 1;
+  for (UINTN FlagsFirst = 0; FlagsFirst < 2; FlagsFirst++) {
     memcpy (Storage, &Blob.Count, sizeof (Blob.Count));
-    if (PlatformFirst) {
-      memcpy ((UINT8 *)Storage + 16, &Blob.Platform, sizeof (Blob.Platform));
+    if (FlagsFirst) {
+      memcpy ((UINT8 *)Storage + 16, &Blob.Flags, sizeof (Blob.Flags));
       memcpy ((UINT8 *)Storage + 32, &Blob.Timer, sizeof (Blob.Timer));
     } else {
       memcpy ((UINT8 *)Storage + 16, &Blob.Timer, sizeof (Blob.Timer));
-      memcpy ((UINT8 *)Storage + 40, &Blob.Platform, sizeof (Blob.Platform));
+      memcpy ((UINT8 *)Storage + 40, &Blob.Flags, sizeof (Blob.Flags));
     }
 
     HvEnabled = TRUE;
@@ -69,15 +76,15 @@ TestPlatformConfiguration (
     assert (memcmp (&Output, &Blob.Timer, sizeof (Output)) == 0);
   }
 
-  Blob.Platform.HvEnabled = 1;
+  Blob.Flags.Flags.HvDisabled = 0;
   assert (ParsePlatformConfiguration (&Blob, sizeof (Blob), &HvEnabled, &Output) == EFI_SUCCESS);
   assert (HvEnabled);
 
-  // Legacy loaders omit the platform record, even when a timer is supplied.
-  Blob.Platform.Header.Type = 0xffffffff;
+  // Legacy loaders omit the opt-out, even when a timer is supplied.
+  Blob.Flags.Header.Type = 0xffffffff;
   assert (ParsePlatformConfiguration (&Blob, sizeof (Blob), &HvEnabled, &Output) == EFI_SUCCESS);
   assert (HvEnabled);
-  Blob.Platform.Header.Type      = UefiConfigPlatformInformation;
+  Blob.Flags.Header.Type         = UefiConfigFlags;
   Blob.Count.TotalStructureCount = 2;
   Blob.Count.TotalConfigBlobSize = 32;
   assert (ParsePlatformConfiguration (&Blob, sizeof (Blob), &HvEnabled, &Output) == EFI_SUCCESS);
@@ -92,25 +99,22 @@ TestPlatformConfiguration (
   Blob.Count.TotalConfigBlobSize = 32;
 
   memset (&Output, 0xa5, sizeof (Output));
-  Before                  = Output;
-  HvEnabled               = FALSE;
-  Blob.Platform.HvEnabled = 0;
+  Before                      = Output;
+  HvEnabled                   = FALSE;
+  Blob.Flags.Flags.HvDisabled = 1;
   assert (ParsePlatformConfiguration (&Blob, sizeof (Blob), &HvEnabled, &Output) == EFI_NOT_FOUND);
-  Blob.Platform.HvEnabled = 2;
-  assert (ParsePlatformConfiguration (&Blob, sizeof (Blob), &HvEnabled, &Output) == EFI_INVALID_PARAMETER);
-  Blob.Platform.HvEnabled = 1;
-  Blob.Platform.Reserved  = 1;
-  assert (ParsePlatformConfiguration (&Blob, sizeof (Blob), &HvEnabled, &Output) == EFI_INVALID_PARAMETER);
-  Blob.Platform.Reserved      = 0;
-  Blob.Platform.Header.Length = 8;
+  Blob.Flags.Header.Length = 8;
   assert (ParsePlatformConfiguration (&Blob, sizeof (Blob), &HvEnabled, &Output) == EFI_INVALID_PARAMETER);
   assert (ParsePlatformConfiguration (&Duplicate, sizeof (Duplicate), &HvEnabled, &Output) == EFI_INVALID_PARAMETER);
-  Duplicate.Platform[1].HvEnabled = 0;
+  Blob.Flags.Header.Length = 24;
+  assert (ParsePlatformConfiguration (&Blob, sizeof (Blob), &HvEnabled, &Output) == EFI_INVALID_PARAMETER);
+  Duplicate.Flags[1].Flags.HvDisabled = 1;
   assert (ParsePlatformConfiguration (&Duplicate, sizeof (Duplicate), &HvEnabled, &Output) == EFI_INVALID_PARAMETER);
   assert (!HvEnabled && (memcmp (&Output, &Before, sizeof (Output)) == 0));
 
   // An invalid timer is not ignored just because Hyper-V is enabled.
-  Blob.Platform.Header.Length    = sizeof (Blob.Platform);
+  Blob.Flags.Header.Length       = sizeof (Blob.Flags);
+  Blob.Flags.Flags.HvDisabled    = 0;
   Blob.Count.TotalStructureCount = 3;
   Blob.Count.TotalConfigBlobSize = sizeof (Blob);
   Blob.Timer.Reserved            = 1;

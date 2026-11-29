@@ -509,7 +509,6 @@ enum UefiStructureType {
   UefiConfigIort                           = 0x27,
   UefiConfigPcieBarApertures               = 0x28,
   UefiConfigX64TimerInformation            = 0x29,
-  UefiConfigPlatformInformation            = 0x2A,
 };
 
 //
@@ -716,7 +715,8 @@ typedef struct _UEFI_CONFIG_FLAGS {
     UINT64    PciResourcesPreAssigned      : 1;
     UINT64    ForceDmaBounceEnabled        : 1;
     UINT64    IpmiEnabled                  : 1; // Expose the emulated IPMI BMC via SMBIOS Type 38.
-    UINT64    Reserved                     : 30;
+    UINT64    HvDisabled                   : 1; // Ordinary X64 only.
+    UINT64    Reserved                     : 29;
   } Flags;
 } UEFI_CONFIG_FLAGS;
 
@@ -735,13 +735,6 @@ typedef struct _UEFI_CONFIG_X64_TIMER_INFORMATION {
   UINT32                ApicFrequency;
   UINT32                Reserved;
 } UEFI_CONFIG_X64_TIMER_INFORMATION;
-
-// Ordinary X64 platform selection. Absence preserves the Hyper-V default.
-typedef struct _UEFI_CONFIG_PLATFORM_INFORMATION {
-  UEFI_CONFIG_HEADER    Header;
-  UINT32                HvEnabled; // 0 or 1.
-  UINT32                Reserved;  // Must be zero.
-} UEFI_CONFIG_PLATFORM_INFORMATION;
 
 typedef struct _UEFI_CONFIG_MMIO {
   UINT64    MmioPageNumberStart;

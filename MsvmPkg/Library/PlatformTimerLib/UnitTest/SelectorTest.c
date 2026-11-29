@@ -14,16 +14,16 @@
 
 STATIC struct {
   UEFI_CONFIG_STRUCTURE_COUNT          Count;
-  UEFI_CONFIG_PLATFORM_INFORMATION     Platform;
+  UEFI_CONFIG_FLAGS                    Flags;
   UEFI_CONFIG_X64_TIMER_INFORMATION    Timer;
 } mBlob;
-STATIC BOOLEAN  mHypervisorPresent;
-STATIC BOOLEAN  mMicrosoftInterface;
-STATIC BOOLEAN  mIsolationPrivilege;
-STATIC UINT32   mIsolationType;
-STATIC UINTN    mConfigReads;
-STATIC UINTN    mDiagnosticWrites;
-STATIC jmp_buf  mFailure;
+STATIC BOOLEAN                                mHypervisorPresent;
+STATIC BOOLEAN                                mMicrosoftInterface;
+STATIC BOOLEAN                                mIsolationPrivilege;
+STATIC HV_HYPERVISOR_ISOLATION_CONFIGURATION  mIsolationConfiguration;
+STATIC UINTN                                  mConfigReads;
+STATIC UINTN                                  mDiagnosticWrites;
+STATIC jmp_buf                                mFailure;
 
 UINT32
 EFIAPI
@@ -48,7 +48,7 @@ AsmCpuid (
       Result.MsHvFeatures.PartitionPrivileges.Isolation = mIsolationPrivilege;
       break;
     case HvCpuidFunctionMsHvIsolationConfiguration:
-      Result.MsHvIsolationConfiguration.IsolationType = mIsolationType;
+      Result.MsHvIsolationConfiguration = mIsolationConfiguration;
       break;
     default:
       assert (0);
@@ -126,8 +126,9 @@ Reset (
   mBlob.Count.Header.Length       = sizeof (mBlob.Count);
   mBlob.Count.TotalStructureCount = 3;
   mBlob.Count.TotalConfigBlobSize = sizeof (mBlob);
-  mBlob.Platform.Header.Type      = UefiConfigPlatformInformation;
-  mBlob.Platform.Header.Length    = sizeof (mBlob.Platform);
+  mBlob.Flags.Header.Type         = UefiConfigFlags;
+  mBlob.Flags.Header.Length       = sizeof (mBlob.Flags);
+  mBlob.Flags.Flags.HvDisabled    = 1;
   mBlob.Timer.Header.Type         = UefiConfigX64TimerInformation;
   mBlob.Timer.Header.Length       = sizeof (mBlob.Timer);
   mBlob.Timer.TscFrequency        = 1000000000;
@@ -135,11 +136,11 @@ Reset (
   mHypervisorPresent              = HypervisorPresent;
   mMicrosoftInterface             = HypervisorPresent;
   mIsolationPrivilege             = FALSE;
-  mIsolationType                  = HV_PARTITION_ISOLATION_TYPE_NONE;
-  mConfigReads                    = 0;
-  mDiagnosticWrites               = 0;
-  mInitialized                    = FALSE;
-  mGeneric                        = FALSE;
+  memset (&mIsolationConfiguration, 0, sizeof (mIsolationConfiguration));
+  mConfigReads      = 0;
+  mDiagnosticWrites = 0;
+  mInitialized      = FALSE;
+  mGeneric          = FALSE;
 }
 
 int
@@ -159,7 +160,7 @@ main (
     assert ((mConfigReads == 1) && (mDiagnosticWrites == 0));
 
     Reset ((BOOLEAN)Hypervisor);
-    mBlob.Platform.HvEnabled = 1;
+    mBlob.Flags.Flags.HvDisabled = 0;
     assert (IsPlatformHyperVEnabled ());
     assert (GetPlatformLocalApicTimerFrequency (&Frequency) == EFI_UNSUPPORTED);
     assert (mConfigReads == 1);
@@ -173,9 +174,9 @@ main (
 
   for (UINT32 Isolation = HV_PARTITION_ISOLATION_TYPE_VBS; Isolation <= HV_PARTITION_ISOLATION_TYPE_TDX; Isolation++) {
     Reset (TRUE);
-    mIsolationPrivilege       = TRUE;
-    mIsolationType            = Isolation;
-    mBlob.Count.Header.Length = 0;
+    mIsolationPrivilege                   = TRUE;
+    mIsolationConfiguration.IsolationType = Isolation;
+    mBlob.Count.Header.Length             = 0;
     assert (IsPlatformHyperVEnabled ());
     assert ((mConfigReads == 0) && (mDiagnosticWrites == 0));
   }
@@ -189,9 +190,9 @@ main (
     Reset (FALSE);
     if (MissingTimer) {
       mBlob.Count.TotalStructureCount = 2;
-      mBlob.Count.TotalConfigBlobSize = sizeof (mBlob.Count) + sizeof (mBlob.Platform);
+      mBlob.Count.TotalConfigBlobSize = sizeof (mBlob.Count) + sizeof (mBlob.Flags);
     } else {
-      mBlob.Platform.Reserved = 1;
+      mBlob.Flags.Header.Length = 8;
     }
 
     if (setjmp (mFailure) == 0) {
@@ -201,6 +202,46 @@ main (
 
     assert (!mInitialized);
     assert ((mConfigReads == 1) && (mDiagnosticWrites == 2));
+  }
+
+  HV_HYPERVISOR_ISOLATION_CONFIGURATION  Configuration;
+  HV_HYPERVISOR_ISOLATION_CONFIGURATION  Before;
+
+  for (UINT32 Isolation = HV_PARTITION_ISOLATION_TYPE_NONE; Isolation <= HV_PARTITION_ISOLATION_TYPE_TDX; Isolation++) {
+    Reset (TRUE);
+    mIsolationPrivilege                             = TRUE;
+    mIsolationConfiguration.IsolationType           = Isolation;
+    mIsolationConfiguration.ParavisorPresent        = 1;
+    mIsolationConfiguration.SharedGpaBoundaryActive = 1;
+    mIsolationConfiguration.SharedGpaBoundaryBits   = 47;
+    assert (MsGetIsolationConfiguration (&Configuration) == RETURN_SUCCESS);
+    assert (memcmp (&Configuration, &mIsolationConfiguration, sizeof (Configuration)) == 0);
+  }
+
+  for (UINTN Microsoft = 0; Microsoft < 2; Microsoft++) {
+    Reset ((BOOLEAN)Microsoft);
+    mMicrosoftInterface = FALSE;
+    memset (&Configuration, 0xa5, sizeof (Configuration));
+    assert (MsGetIsolationConfiguration (&Configuration) == RETURN_SUCCESS);
+    HV_HYPERVISOR_ISOLATION_CONFIGURATION  Empty = { 0 };
+    assert (memcmp (&Configuration, &Empty, sizeof (Configuration)) == 0);
+  }
+
+  for (UINT32 Isolation = HV_PARTITION_ISOLATION_TYPE_TDX + 1; Isolation < 16; Isolation++) {
+    Reset (TRUE);
+    mIsolationPrivilege                   = TRUE;
+    mIsolationConfiguration.IsolationType = Isolation;
+    memset (&Configuration, 0xa5, sizeof (Configuration));
+    Before = Configuration;
+    assert (MsGetIsolationConfiguration (&Configuration) == RETURN_UNSUPPORTED);
+    assert (memcmp (&Configuration, &Before, sizeof (Configuration)) == 0);
+    if (setjmp (mFailure) == 0) {
+      GetPlatformTimerInformation ();
+      assert (0);
+    }
+
+    assert (!mInitialized);
+    assert ((mConfigReads == 0) && (mDiagnosticWrites == 2));
   }
 
   puts ("Early platform selection tests passed");

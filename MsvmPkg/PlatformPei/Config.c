@@ -1011,8 +1011,7 @@ ConfigSetUefiConfigFlags (
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdVmbusEnabled, !ConfigFlags->Flags.VmbusDisabled));
 
   //
-  // VMBus requires Hv. PcdHvEnabled was already set from the SEC platform
-  // type PPI in InitializePlatform(). Validate consistency here.
+  // VMBus requires Hv. Platform initialization already selected PcdHvEnabled.
   //
   if (!PcdGetBool (PcdHvEnabled) && !ConfigFlags->Flags.VmbusDisabled) {
     DEBUG ((DEBUG_ERROR, "Invalid config: VMBus enabled but Hv disabled.\n"));
@@ -1192,7 +1191,6 @@ Return Value:
     0,                                                     // UefiConfigIort
     0,                                                     // UefiConfigPcieBarApertures
     sizeof (UEFI_CONFIG_X64_TIMER_INFORMATION),            // UefiConfigX64TimerInformation
-    sizeof (UEFI_CONFIG_PLATFORM_INFORMATION),             // UefiConfigPlatformInformation
   };
 
   //

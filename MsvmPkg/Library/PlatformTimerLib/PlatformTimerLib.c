@@ -11,38 +11,11 @@
 #include <MsvmPlatformTimer.h>
 #include <Library/PlatformConfigLib.h>
 #include <Library/PlatformTimerLib.h>
+#include <MsCpuid.h>
 
 STATIC BOOLEAN                            mInitialized;
 STATIC BOOLEAN                            mGeneric;
 STATIC UEFI_CONFIG_X64_TIMER_INFORMATION  mInformation;
-
-STATIC
-BOOLEAN
-IsIsolatedPartition (
-  VOID
-  )
-{
-  HV_CPUID_RESULT  Result;
-
-  // CPUID is used only to preserve the separate CVM configuration path.
-  AsmCpuid (HvCpuIdFunctionVersionAndFeatures, &Result.AsUINT32[0], &Result.AsUINT32[1], &Result.AsUINT32[2], &Result.AsUINT32[3]);
-  if (!Result.VersionAndFeatures.HypervisorPresent) {
-    return FALSE;
-  }
-
-  AsmCpuid (HvCpuIdFunctionHvInterface, &Result.AsUINT32[0], &Result.AsUINT32[1], &Result.AsUINT32[2], &Result.AsUINT32[3]);
-  if (Result.HvInterface.Interface != HvMicrosoftHypervisorInterface) {
-    return FALSE;
-  }
-
-  AsmCpuid (HvCpuIdFunctionMsHvFeatures, &Result.AsUINT32[0], &Result.AsUINT32[1], &Result.AsUINT32[2], &Result.AsUINT32[3]);
-  if (!Result.MsHvFeatures.PartitionPrivileges.Isolation) {
-    return FALSE;
-  }
-
-  AsmCpuid (HvCpuidFunctionMsHvIsolationConfiguration, &Result.AsUINT32[0], &Result.AsUINT32[1], &Result.AsUINT32[2], &Result.AsUINT32[3]);
-  return Result.MsHvIsolationConfiguration.IsolationType != HV_PARTITION_ISOLATION_TYPE_NONE;
-}
 
 CONST UEFI_CONFIG_X64_TIMER_INFORMATION *
 EFIAPI
@@ -50,12 +23,14 @@ GetPlatformTimerInformation (
   VOID
   )
 {
-  BOOLEAN                            HvEnabled;
-  CONST UEFI_CONFIG_STRUCTURE_COUNT  *ConfigBlob;
-  EFI_STATUS                         Status;
+  BOOLEAN                                HvEnabled;
+  CONST UEFI_CONFIG_STRUCTURE_COUNT      *ConfigBlob;
+  EFI_STATUS                             Status;
+  HV_HYPERVISOR_ISOLATION_CONFIGURATION  Isolation;
 
   if (!mInitialized) {
-    if (!IsIsolatedPartition ()) {
+    Status = MsGetIsolationConfiguration (&Isolation);
+    if (!EFI_ERROR (Status) && (Isolation.IsolationType == HV_PARTITION_ISOLATION_TYPE_NONE)) {
       ConfigBlob = (CONST VOID *)(UINTN)GetPlatformConfigBlobAddress ();
       // The loader guarantees this entire declared extent is readable at SEC entry.
       Status = ParsePlatformConfiguration (
@@ -64,19 +39,21 @@ GetPlatformTimerInformation (
                  &HvEnabled,
                  &mInformation
                  );
-      if (EFI_ERROR (Status)) {
-        STATIC CONST CHAR8  Message[]       = "Invalid X64 platform/timer configuration\n";
-        BOOLEAN             InterruptState  = SaveAndDisableInterrupts ();
-        UINTN               BiosBaseAddress = FixedPcdGet32 (PcdBiosBaseAddress);
-
-        // Bypass timestamped logging while the clock selection is unresolved.
-        IoWrite32 (BiosBaseAddress, BiosDebugOutputString);
-        IoWrite32 (BiosBaseAddress + 4, (UINT32)(UINTN)Message);
-        SetInterruptState (InterruptState);
-        CpuDeadLoop ();
+      if (!EFI_ERROR (Status)) {
+        mGeneric = !HvEnabled;
       }
+    }
 
-      mGeneric = !HvEnabled;
+    if (EFI_ERROR (Status)) {
+      STATIC CONST CHAR8  Message[]       = "Invalid X64 isolation/platform/timer configuration\n";
+      BOOLEAN             InterruptState  = SaveAndDisableInterrupts ();
+      UINTN               BiosBaseAddress = FixedPcdGet32 (PcdBiosBaseAddress);
+
+      // Bypass timestamped logging while the clock selection is unresolved.
+      IoWrite32 (BiosBaseAddress, BiosDebugOutputString);
+      IoWrite32 (BiosBaseAddress + 4, (UINT32)(UINTN)Message);
+      SetInterruptState (InterruptState);
+      CpuDeadLoop ();
     }
 
     mInitialized = TRUE;

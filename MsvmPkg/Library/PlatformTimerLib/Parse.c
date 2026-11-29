@@ -10,14 +10,14 @@ STATIC
 EFI_STATUS
 FindPlatformInformation (
   IN CONST UEFI_CONFIG_STRUCTURE_COUNT         *Count,
-  OUT CONST UEFI_CONFIG_PLATFORM_INFORMATION   **PlatformInformation,
+  OUT CONST UEFI_CONFIG_FLAGS                  **FlagsInformation,
   OUT CONST UEFI_CONFIG_X64_TIMER_INFORMATION  **Information
   )
 {
   CONST UEFI_CONFIG_HEADER                 *Header;
-  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Timer    = NULL;
-  CONST UEFI_CONFIG_PLATFORM_INFORMATION   *Platform = NULL;
-  UINTN                                    Offset    = sizeof (*Count);
+  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Timer = NULL;
+  CONST UEFI_CONFIG_FLAGS                  *Flags = NULL;
+  UINTN                                    Offset = sizeof (*Count);
 
   for (UINT32 Index = 1; Index < Count->TotalStructureCount; Index++) {
     if (Count->TotalConfigBlobSize - Offset < sizeof (*Header)) {
@@ -34,12 +34,12 @@ FindPlatformInformation (
 
     if (Header->Type == UefiConfigStructureCount) {
       return EFI_INVALID_PARAMETER;
-    } else if (Header->Type == UefiConfigPlatformInformation) {
-      if ((Platform != NULL) || (Header->Length != sizeof (*Platform))) {
+    } else if (Header->Type == UefiConfigFlags) {
+      if ((Flags != NULL) || (Header->Length != sizeof (*Flags))) {
         return EFI_INVALID_PARAMETER;
       }
 
-      Platform = (CONST VOID *)Header;
+      Flags = (CONST VOID *)Header;
     } else if (Header->Type == UefiConfigX64TimerInformation) {
       if ((Timer != NULL) || (Header->Length != sizeof (*Timer))) {
         return EFI_INVALID_PARAMETER;
@@ -55,8 +55,8 @@ FindPlatformInformation (
     return EFI_INVALID_PARAMETER;
   }
 
-  *PlatformInformation = Platform;
-  *Information         = Timer;
+  *FlagsInformation = Flags;
+  *Information      = Timer;
   return EFI_SUCCESS;
 }
 
@@ -71,7 +71,7 @@ ParsePlatformConfiguration (
 {
   CONST UEFI_CONFIG_STRUCTURE_COUNT        *Count;
   CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Timer;
-  CONST UEFI_CONFIG_PLATFORM_INFORMATION   *Platform;
+  CONST UEFI_CONFIG_FLAGS                  *Flags;
   UEFI_CONFIG_X64_TIMER_INFORMATION        Empty = { 0 };
   BOOLEAN                                  Enabled;
   EFI_STATUS                               Status;
@@ -92,15 +92,9 @@ ParsePlatformConfiguration (
     return EFI_INVALID_PARAMETER;
   }
 
-  Status = FindPlatformInformation (Count, &Platform, &Timer);
+  Status = FindPlatformInformation (Count, &Flags, &Timer);
   if (EFI_ERROR (Status)) {
     return Status;
-  }
-
-  if ((Platform != NULL) &&
-      ((Platform->HvEnabled > 1) || (Platform->Reserved != 0)))
-  {
-    return EFI_INVALID_PARAMETER;
   }
 
   if ((Timer != NULL) &&
@@ -112,7 +106,7 @@ ParsePlatformConfiguration (
     return EFI_INVALID_PARAMETER;
   }
 
-  Enabled = (Platform == NULL) || (Platform->HvEnabled != 0);
+  Enabled = (Flags == NULL) || !Flags->Flags.HvDisabled;
   if (!Enabled && (Timer == NULL)) {
     return EFI_NOT_FOUND;
   }
