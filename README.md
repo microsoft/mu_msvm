@@ -58,6 +58,13 @@ frequency-specific macro:
 stuart_build -c MsvmPkg/PlatformBuild.py TARGET=RELEASE TOOL_CHAIN_TAG=CLANGPDB BLD_*_USE_LEGACY_C_CORE=TRUE
 ```
 
+For ordinary X64 boots, `UEFI_CONFIG_PLATFORM_INFORMATION` (type `0x2A`,
+16 bytes) selects the platform with a 32-bit `HvEnabled` value (0 or 1) and
+a zero reserved field. An absent record preserves the legacy Hyper-V/MSHV
+default. Disabling Hyper-V explicitly requires timer information; CPUID does
+not select the ordinary platform. CVMs retain their existing configuration
+and timer paths, with CPUID used only to identify isolation for that bypass.
+
 The loader supplies `UEFI_CONFIG_X64_TIMER_INFORMATION` (type `0x29`, 24 bytes)
 anywhere after the configuration blob's `StructureCount` record. It contains
 a 64-bit TSC frequency, a 32-bit undivided local APIC frequency, and a zero
@@ -71,12 +78,14 @@ initial firmware mapping, and preserve the blob unchanged for the firmware's
 lifetime. `PlatformConfigLib` provides the same phase-independent address to
 SEC-time timer consumers and PEI. The early reader walks only record headers,
 checks their lengths and the total count/size, skips unrelated records, and
-rejects missing, duplicate, or malformed timer input. It relies on the loader's
+rejects duplicate or malformed platform/timer input and missing clocks when
+Hyper-V is disabled. Failure diagnostics write directly to the BIOS device
+without timestamped logging. It relies on the loader's
 readable-extent guarantee; it does not discover RAM backing. PEI subsequently
 validates the complete configuration and checks the captured timer values.
 
 OpenVMM queries the guest-visible clocks from its `virt` backend and supplies
-this record automatically:
+the platform opt-out and timer records automatically:
 
 ```text
 --hypervisor strudel --no-hv --no-vmbus --uefi firmware=path/to/MSVM.fd
@@ -98,7 +107,7 @@ timer configuration parsing and the `PlatformTimerLib` implementation remain
 in `MsvmPkg`. AArch64 already uses the architectural virtual counter and timer
 and does not need the X64 record.
 
-The early parser has host-only tests. On ARM64 Linux, run:
+The early parser and selector have host-only tests. On ARM64 Linux, run:
 
 ```bash
 clang -std=c11 -Wall -Wextra -Werror -fshort-wchar \
@@ -106,6 +115,14 @@ clang -std=c11 -Wall -Wextra -Werror -fshort-wchar \
   -I MsvmPkg/Include MsvmPkg/Library/PlatformTimerLib/Parse.c \
   MsvmPkg/Library/PlatformTimerLib/UnitTest/TimerConfigTest.c -o /tmp/timer-config-tests
 /tmp/timer-config-tests
+
+clang -std=c11 -Wall -Wextra -Werror -fshort-wchar \
+  -D_PCD_VALUE_PcdBiosBaseAddress=0x28 \
+  -I MU_BASECORE/MdePkg/Include -I MU_BASECORE/MdePkg/Include/X64 \
+  -I MsvmPkg/Include -I VmPlatformPkg/Include \
+  MsvmPkg/Library/PlatformTimerLib/Parse.c \
+  MsvmPkg/Library/PlatformTimerLib/UnitTest/SelectorTest.c -o /tmp/platform-selector-tests
+/tmp/platform-selector-tests
 ```
 
 ## Contributing

@@ -8,14 +8,16 @@
 
 STATIC
 EFI_STATUS
-FindTimerInformation (
+FindPlatformInformation (
   IN CONST UEFI_CONFIG_STRUCTURE_COUNT         *Count,
+  OUT CONST UEFI_CONFIG_PLATFORM_INFORMATION   **PlatformInformation,
   OUT CONST UEFI_CONFIG_X64_TIMER_INFORMATION  **Information
   )
 {
   CONST UEFI_CONFIG_HEADER                 *Header;
-  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Timer = NULL;
-  UINTN                                    Offset = sizeof (*Count);
+  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Timer    = NULL;
+  CONST UEFI_CONFIG_PLATFORM_INFORMATION   *Platform = NULL;
+  UINTN                                    Offset    = sizeof (*Count);
 
   for (UINT32 Index = 1; Index < Count->TotalStructureCount; Index++) {
     if (Count->TotalConfigBlobSize - Offset < sizeof (*Header)) {
@@ -30,7 +32,15 @@ FindTimerInformation (
       return EFI_INVALID_PARAMETER;
     }
 
-    if (Header->Type == UefiConfigX64TimerInformation) {
+    if (Header->Type == UefiConfigStructureCount) {
+      return EFI_INVALID_PARAMETER;
+    } else if (Header->Type == UefiConfigPlatformInformation) {
+      if ((Platform != NULL) || (Header->Length != sizeof (*Platform))) {
+        return EFI_INVALID_PARAMETER;
+      }
+
+      Platform = (CONST VOID *)Header;
+    } else if (Header->Type == UefiConfigX64TimerInformation) {
       if ((Timer != NULL) || (Header->Length != sizeof (*Timer))) {
         return EFI_INVALID_PARAMETER;
       }
@@ -45,11 +55,70 @@ FindTimerInformation (
     return EFI_INVALID_PARAMETER;
   }
 
-  if (Timer == NULL) {
+  *PlatformInformation = Platform;
+  *Information         = Timer;
+  return EFI_SUCCESS;
+}
+
+EFI_STATUS
+EFIAPI
+ParsePlatformConfiguration (
+  IN CONST VOID                          *ConfigBlob,
+  IN UINTN                               AvailableSize,
+  OUT BOOLEAN                            *HvEnabled,
+  OUT UEFI_CONFIG_X64_TIMER_INFORMATION  *Information
+  )
+{
+  CONST UEFI_CONFIG_STRUCTURE_COUNT        *Count;
+  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Timer;
+  CONST UEFI_CONFIG_PLATFORM_INFORMATION   *Platform;
+  UEFI_CONFIG_X64_TIMER_INFORMATION        Empty = { 0 };
+  BOOLEAN                                  Enabled;
+  EFI_STATUS                               Status;
+
+  if ((ConfigBlob == NULL) || (AvailableSize < sizeof (*Count))) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Count = ConfigBlob;
+  if ((Count->Header.Type != UefiConfigStructureCount) ||
+      (Count->Header.Length != sizeof (*Count)) ||
+      (Count->TotalStructureCount < 1) ||
+      (Count->TotalConfigBlobSize < sizeof (*Count)) ||
+      (Count->TotalConfigBlobSize > AvailableSize) ||
+      (Count->TotalStructureCount - 1 >
+       (Count->TotalConfigBlobSize - sizeof (*Count)) / sizeof (UEFI_CONFIG_HEADER)))
+  {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Status = FindPlatformInformation (Count, &Platform, &Timer);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if ((Platform != NULL) &&
+      ((Platform->HvEnabled > 1) || (Platform->Reserved != 0)))
+  {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if ((Timer != NULL) &&
+      ((Timer->Reserved != 0) ||
+       (Timer->TscFrequency < 10000000) ||
+       ((Timer->TscFrequency % 10000000) != 0) ||
+       (Timer->ApicFrequency == 0)))
+  {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Enabled = (Platform == NULL) || (Platform->HvEnabled != 0);
+  if (!Enabled && (Timer == NULL)) {
     return EFI_NOT_FOUND;
   }
 
-  *Information = Timer;
+  *HvEnabled   = Enabled;
+  *Information = (Timer != NULL) ? *Timer : Empty;
   return EFI_SUCCESS;
 }
 
@@ -61,39 +130,19 @@ ParsePlatformTimerInformation (
   OUT UEFI_CONFIG_X64_TIMER_INFORMATION  *Information
   )
 {
-  CONST UEFI_CONFIG_STRUCTURE_COUNT        *Count;
-  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Timer;
-  EFI_STATUS                               Status;
+  UEFI_CONFIG_X64_TIMER_INFORMATION  Timer;
+  BOOLEAN                            HvEnabled;
+  EFI_STATUS                         Status;
 
-  if (AvailableSize < sizeof (*Count)) {
-    return EFI_INVALID_PARAMETER;
-  }
-
-  Count = ConfigBlob;
-  if ((Count->Header.Type != UefiConfigStructureCount) ||
-      (Count->Header.Length != sizeof (*Count)) ||
-      (Count->TotalStructureCount < 2) ||
-      (Count->TotalConfigBlobSize < sizeof (*Count)) ||
-      (Count->TotalConfigBlobSize > AvailableSize) ||
-      (Count->TotalStructureCount - 1 >
-       (Count->TotalConfigBlobSize - sizeof (*Count)) / sizeof (UEFI_CONFIG_HEADER)))
-  {
-    return EFI_INVALID_PARAMETER;
-  }
-
-  Status = FindTimerInformation (Count, &Timer);
+  Status = ParsePlatformConfiguration (ConfigBlob, AvailableSize, &HvEnabled, &Timer);
   if (EFI_ERROR (Status)) {
     return Status;
   }
 
-  if ((Timer->Reserved != 0) ||
-      (Timer->TscFrequency < 10000000) ||
-      ((Timer->TscFrequency % 10000000) != 0) ||
-      (Timer->ApicFrequency == 0))
-  {
-    return EFI_INVALID_PARAMETER;
+  if (Timer.Header.Type != UefiConfigX64TimerInformation) {
+    return EFI_NOT_FOUND;
   }
 
-  *Information = *Timer;
+  *Information = Timer;
   return EFI_SUCCESS;
 }

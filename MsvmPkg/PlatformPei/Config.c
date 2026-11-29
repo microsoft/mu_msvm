@@ -1192,6 +1192,7 @@ Return Value:
     0,                                                     // UefiConfigIort
     0,                                                     // UefiConfigPcieBarApertures
     sizeof (UEFI_CONFIG_X64_TIMER_INFORMATION),            // UefiConfigX64TimerInformation
+    sizeof (UEFI_CONFIG_PLATFORM_INFORMATION),             // UefiConfigPlatformInformation
   };
 
   //
@@ -1342,7 +1343,7 @@ Return Value:
       {
  #if defined (MDE_CPU_X64)
         CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Information = GetPlatformTimerInformation ();
-        if ((Information == NULL) ||
+        if ((Information != NULL) &&
             (CompareMem (Information, header, sizeof (*Information)) != 0))
         {
           DEBUG ((DEBUG_ERROR, "Invalid X64 timer information\n"));

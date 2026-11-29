@@ -21,5 +21,8 @@
 
 [LibraryClasses]
   BaseLib
-  DebugLib
+  IoLib
   PlatformConfigLib
+
+[FixedPcd]
+  gMsvmPkgTokenSpaceGuid.PcdBiosBaseAddress

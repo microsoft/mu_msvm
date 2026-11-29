@@ -10,6 +10,23 @@
 #include <BiosInterface.h>
 
 /**
+  Validate ordinary X64 platform and timer configuration without services.
+
+  An absent platform record selects Hyper-V. Disabling Hyper-V requires valid
+  timer information. Records may appear in any order; duplicates and malformed
+  records are rejected. Both outputs are updated only on success. Information
+  is zeroed when no timer record is present.
+**/
+EFI_STATUS
+EFIAPI
+ParsePlatformConfiguration (
+  IN CONST VOID                          *ConfigBlob,
+  IN UINTN                               AvailableSize,
+  OUT BOOLEAN                            *HvEnabled,
+  OUT UEFI_CONFIG_X64_TIMER_INFORMATION  *Information
+  );
+
+/**
   Find one timer record anywhere in a bounded configuration blob.
 
   Validates record framing, count, lengths and clock values without PEI
@@ -23,15 +40,21 @@
 EFI_STATUS
 EFIAPI
 ParsePlatformTimerInformation (
-  IN CONST VOID                         *ConfigBlob,
-  IN UINTN                              AvailableSize,
+  IN CONST VOID                          *ConfigBlob,
+  IN UINTN                               AvailableSize,
   OUT UEFI_CONFIG_X64_TIMER_INFORMATION  *Information
   );
 
-// NULL selects the normal Hyper-V profile. Unenlightened X64 requires
-// a valid loader record; missing or malformed input fails explicitly.
+// NULL selects Hyper-V. CVMs retain their existing configuration path;
+// ordinary X64 uses the loader platform record, defaulting to Hyper-V.
 CONST UEFI_CONFIG_X64_TIMER_INFORMATION *
 EFIAPI
 GetPlatformTimerInformation (
+  VOID
+  );
+
+BOOLEAN
+EFIAPI
+IsPlatformHyperVEnabled (
   VOID
   );

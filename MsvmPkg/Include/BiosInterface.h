@@ -509,6 +509,7 @@ enum UefiStructureType {
   UefiConfigIort                           = 0x27,
   UefiConfigPcieBarApertures               = 0x28,
   UefiConfigX64TimerInformation            = 0x29,
+  UefiConfigPlatformInformation            = 0x2A,
 };
 
 //
@@ -727,16 +728,20 @@ typedef struct _UEFI_CONFIG_PROCESSOR_INFORMATION {
   UINT32                ThreadsPerProcessor;
 } UEFI_CONFIG_PROCESSOR_INFORMATION;
 
-// Optional X64 timer profile, required for unenlightened X64. Frequencies are
-// in Hz. The record may appear anywhere after StructureCount. The loader must
-// populate and map the entire immutable blob before SEC entry, so clocks can
-// be read before PEI services exist.
+// X64 TSC and undivided local APIC frequencies in Hz.
 typedef struct _UEFI_CONFIG_X64_TIMER_INFORMATION {
   UEFI_CONFIG_HEADER    Header;
   UINT64                TscFrequency;
   UINT32                ApicFrequency;
   UINT32                Reserved;
 } UEFI_CONFIG_X64_TIMER_INFORMATION;
+
+// Ordinary X64 platform selection. Absence preserves the Hyper-V default.
+typedef struct _UEFI_CONFIG_PLATFORM_INFORMATION {
+  UEFI_CONFIG_HEADER    Header;
+  UINT32                HvEnabled; // 0 or 1.
+  UINT32                Reserved;  // Must be zero.
+} UEFI_CONFIG_PLATFORM_INFORMATION;
 
 typedef struct _UEFI_CONFIG_MMIO {
   UINT64    MmioPageNumberStart;

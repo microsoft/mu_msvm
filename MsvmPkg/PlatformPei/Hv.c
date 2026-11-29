@@ -15,6 +15,9 @@
 #include <Library/CrashDumpAgentLib.h>
 #include <Library/PcdLib.h>
 #include <Library/HvHypercallLib.h>
+#if defined (MDE_CPU_X64)
+  #include <MsvmPlatformTimer.h>
+#endif
 #include "MsCpuid.h"
 #include "StaticAssert1.h"
 
@@ -51,17 +54,9 @@ Return Value:
   EFI_STATUS       status = EFI_SUCCESS;
   UINT32           virtualAddressBits;
 
-  MsCpuid (cpuidResult.AsUINT32, HvCpuIdFunctionVersionAndFeatures);
-  if (!cpuidResult.VersionAndFeatures.HypervisorPresent) {
+  if (!IsPlatformHyperVEnabled ()) {
     PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdHvEnabled, FALSE));
-    DEBUG ((DEBUG_INFO, "%a - Hypervisor is not present \n", __func__));
-    return;
-  }
-
-  MsCpuid (cpuidResult.AsUINT32, HvCpuIdFunctionHvInterface);
-  if (cpuidResult.HvInterface.Interface != HvMicrosoftHypervisorInterface) {
-    PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdHvEnabled, FALSE));
-    DEBUG ((DEBUG_INFO, "%a - Hypervisor interface is not present \n", __func__));
+    DEBUG ((DEBUG_INFO, "%a - Hyper-V disabled by loader configuration\n", __func__));
     return;
   }
 
