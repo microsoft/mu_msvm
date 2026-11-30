@@ -5,6 +5,9 @@
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 #include <Uefi.h>
+#include <Library/BaseLib.h>
+#include <Library/TimerLib.h>
+#include <Hv/HvGuestMsr.h>
 #include <assert.h>
 #include <setjmp.h>
 #include <stdio.h>
@@ -23,7 +26,55 @@ STATIC BOOLEAN                                mIsolationPrivilege;
 STATIC HV_HYPERVISOR_ISOLATION_CONFIGURATION  mIsolationConfiguration;
 STATIC UINTN                                  mConfigReads;
 STATIC UINTN                                  mDiagnosticWrites;
+STATIC UINTN                                  mCpuidReads;
 STATIC jmp_buf                                mFailure;
+
+RETURN_STATUS EFIAPI
+HvTimerLibConstructor (
+  VOID
+  );
+
+UINT64
+EFIAPI
+AsmReadTsc (
+  VOID
+  )
+{
+  return 2000000000;
+}
+
+UINT64
+EFIAPI
+AsmReadMsr64 (
+  IN UINT32  Index
+  )
+{
+  assert (Index == HvSyntheticMsrTimeRefCount);
+  return 1234;
+}
+
+UINT64
+EFIAPI
+DivU64x64Remainder (
+  IN UINT64   Dividend,
+  IN UINT64   Divisor,
+  OUT UINT64  *Remainder OPTIONAL
+  )
+{
+  if (Remainder != NULL) {
+    *Remainder = Dividend % Divisor;
+  }
+
+  return Dividend / Divisor;
+}
+
+VOID
+EFIAPI
+CpuPause (
+  VOID
+  )
+{
+}
 
 UINT32
 EFIAPI
@@ -36,6 +87,8 @@ AsmCpuid (
   )
 {
   HV_CPUID_RESULT  Result = { 0 };
+
+  mCpuidReads++;
 
   switch (Index) {
     case HvCpuIdFunctionVersionAndFeatures:
@@ -61,57 +114,25 @@ AsmCpuid (
   return Index;
 }
 
-UINT64
+EFI_STATUS
 EFIAPI
-GetPlatformConfigBlobAddress (
-  VOID
+ReadPlatformConfiguration (
+  IN BOOLEAN                             LegacyHvEnabled,
+  OUT BOOLEAN                            *HvEnabled,
+  OUT UEFI_CONFIG_X64_TIMER_INFORMATION  *Information
   )
 {
   mConfigReads++;
-  return (UINTN)&mBlob;
-}
-
-BOOLEAN
-EFIAPI
-SaveAndDisableInterrupts (
-  VOID
-  )
-{
-  return TRUE;
-}
-
-BOOLEAN
-EFIAPI
-SetInterruptState (
-  IN BOOLEAN  State
-  )
-{
-  assert (State);
-  return State;
-}
-
-UINT32
-EFIAPI
-IoWrite32 (
-  IN UINTN   Port,
-  IN UINT32  Value
-  )
-{
-  assert (Port == FixedPcdGet32 (PcdBiosBaseAddress) + mDiagnosticWrites * 4);
-  if (mDiagnosticWrites == 0) {
-    assert (Value == BiosDebugOutputString);
-  }
-
-  mDiagnosticWrites++;
-  return Value;
+  return ParsePlatformConfiguration (&mBlob, sizeof (mBlob), TRUE, LegacyHvEnabled, HvEnabled, Information);
 }
 
 VOID
 EFIAPI
-CpuDeadLoop (
+PlatformConfigFailFast (
   VOID
   )
 {
+  mDiagnosticWrites++;
   longjmp (mFailure, 1);
 }
 
@@ -140,7 +161,8 @@ Reset (
   mConfigReads      = 0;
   mDiagnosticWrites = 0;
   mInitialized      = FALSE;
-  mGeneric          = FALSE;
+  mHvEnabled        = TRUE;
+  mCpuidReads       = 0;
 }
 
 int
@@ -152,23 +174,32 @@ main (
 
   for (UINTN Hypervisor = 0; Hypervisor < 2; Hypervisor++) {
     Reset ((BOOLEAN)Hypervisor);
-    assert (!IsPlatformHyperVEnabled ());
+    assert (PlatformTimerLibConstructor () == RETURN_SUCCESS);
+    assert (HvTimerLibConstructor () == RETURN_SUCCESS);
+    UINTN  CpuidReads = mCpuidReads;
+    assert (GetPlatformTimerInformation () != NULL);
+    assert (GetPerformanceCounter () == 20000000);
     assert (GetPlatformLocalApicTimerFrequency (&Frequency) == EFI_SUCCESS);
     assert (Frequency == 100000000);
     mBlob.Timer.TscFrequency = 2000000000;
     assert (GetPlatformTimerInformation ()->TscFrequency == 1000000000);
     assert ((mConfigReads == 1) && (mDiagnosticWrites == 0));
+    assert (mCpuidReads == CpuidReads);
 
     Reset ((BOOLEAN)Hypervisor);
     mBlob.Flags.Flags.HvDisabled = 0;
-    assert (IsPlatformHyperVEnabled ());
+    InitializePlatformTimerFromCpuid ();
+    assert (GetPlatformTimerInformation () == NULL);
+    assert (GetPerformanceCounter () == 1234);
     assert (GetPlatformLocalApicTimerFrequency (&Frequency) == EFI_UNSUPPORTED);
     assert (mConfigReads == 1);
 
     Reset ((BOOLEAN)Hypervisor);
     mBlob.Count.TotalStructureCount = 1;
     mBlob.Count.TotalConfigBlobSize = sizeof (mBlob.Count);
-    assert (IsPlatformHyperVEnabled ());
+    InitializePlatformTimerFromCpuid ();
+    assert (GetPlatformTimerInformation () == NULL);
+    assert (GetPerformanceCounter () == 1234);
     assert (mConfigReads == 1);
   }
 
@@ -177,13 +208,25 @@ main (
     mIsolationPrivilege                   = TRUE;
     mIsolationConfiguration.IsolationType = Isolation;
     mBlob.Count.Header.Length             = 0;
-    assert (IsPlatformHyperVEnabled ());
+    // SEC initializes from its register handoff, before CPUID is safe.
+    InitializePlatformTimer (Isolation);
+    assert (GetPlatformTimerInformation () == NULL);
+    assert (mCpuidReads == 0);
     assert ((mConfigReads == 0) && (mDiagnosticWrites == 0));
+
+    Reset (TRUE);
+    mIsolationPrivilege                   = TRUE;
+    mIsolationConfiguration.IsolationType = Isolation;
+    mBlob.Count.Header.Length             = 0;
+    InitializePlatformTimerFromCpuid ();
+    assert (GetPlatformTimerInformation () == NULL);
+    assert ((mCpuidReads == 4) && (mConfigReads == 0));
   }
 
   Reset (TRUE);
   mIsolationPrivilege = TRUE;
-  assert (!IsPlatformHyperVEnabled ());
+  InitializePlatformTimerFromCpuid ();
+  assert (GetPlatformTimerInformation () != NULL);
   assert (mConfigReads == 1);
 
   for (UINTN MissingTimer = 0; MissingTimer < 2; MissingTimer++) {
@@ -196,12 +239,12 @@ main (
     }
 
     if (setjmp (mFailure) == 0) {
-      GetPlatformTimerInformation ();
+      InitializePlatformTimerFromCpuid ();
       assert (0);
     }
 
     assert (!mInitialized);
-    assert ((mConfigReads == 1) && (mDiagnosticWrites == 2));
+    assert ((mConfigReads == 1) && (mDiagnosticWrites == 1));
   }
 
   HV_HYPERVISOR_ISOLATION_CONFIGURATION  Configuration;
@@ -236,14 +279,37 @@ main (
     assert (MsGetIsolationConfiguration (&Configuration) == RETURN_UNSUPPORTED);
     assert (memcmp (&Configuration, &Before, sizeof (Configuration)) == 0);
     if (setjmp (mFailure) == 0) {
-      GetPlatformTimerInformation ();
+      InitializePlatformTimerFromCpuid ();
       assert (0);
     }
 
     assert (!mInitialized);
-    assert ((mConfigReads == 0) && (mDiagnosticWrites == 2));
+    assert ((mConfigReads == 0) && (mDiagnosticWrites == 1));
+
+    Reset (FALSE);
+    if (setjmp (mFailure) == 0) {
+      InitializePlatformTimer (Isolation);
+      assert (0);
+    }
+
+    assert (!mInitialized);
+    assert ((mCpuidReads == 0) && (mConfigReads == 0) && (mDiagnosticWrites == 1));
   }
 
-  puts ("Early platform selection tests passed");
+  Reset (FALSE);
+  if (setjmp (mFailure) == 0) {
+    GetPlatformTimerInformation ();
+    assert (0);
+  }
+
+  assert ((mConfigReads == 0) && (mCpuidReads == 0) && (mDiagnosticWrites == 1));
+  Reset (FALSE);
+  InitializePlatformTimer (HV_PARTITION_ISOLATION_TYPE_NONE);
+  assert ((mConfigReads == 1) && (mCpuidReads == 0));
+  assert (GetPlatformTimerInformation () != NULL);
+  assert (mConfigReads == 1);
+  InitializePlatformTimerFromCpuid ();
+  assert ((mConfigReads == 1) && (mCpuidReads == 0));
+  puts ("Explicit timer initialization tests passed");
   return 0;
 }

@@ -1,5 +1,5 @@
 ## @file
-# Phase-independent loader configuration address.
+# Phase-independent loader configuration policy and bounded record traversal.
 # Copyright (c) Microsoft Corporation.
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 ##
@@ -12,6 +12,7 @@
 
 [Sources]
   PlatformConfigLib.c
+  Parse.c
 
 [Packages]
   MdePkg/MdePkg.dec
@@ -19,6 +20,11 @@
 
 [LibraryClasses]
   PcdLib
+  BaseLib
+  IoLib
+
+[FixedPcd]
+  gMsvmPkgTokenSpaceGuid.PcdBiosBaseAddress
 
 [FixedPcd.X64]
   gMsvmPkgTokenSpaceGuid.PcdFdBaseAddress

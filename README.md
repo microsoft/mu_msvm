@@ -58,14 +58,15 @@ frequency-specific macro:
 stuart_build -c MsvmPkg/PlatformBuild.py TARGET=RELEASE TOOL_CHAIN_TAG=CLANGPDB BLD_*_USE_LEGACY_C_CORE=TRUE
 ```
 
-For ordinary X64 boots, `HvDisabled` (bit 34) in the existing
-`UEFI_CONFIG_FLAGS` record selects unenlightened operation. A clear bit or
-absent flags record preserves the legacy Hyper-V/MSHV default. Disabling
-Hyper-V requires timer information; CPUID does not select the ordinary
-platform. CVMs retain their existing configuration and timer paths.
-The timer selector and PEI share `MsGetIsolationConfiguration()`, a PCD-free,
-timer-free CPUID probe that recognizes NONE/VBS/SNP/TDX and rejects unknown
-isolation types.
+On both architectures, `HvDisabled` (bit 34) in the existing
+`UEFI_CONFIG_FLAGS` record opts ordinary boots out of Hyper-V. A clear bit or
+absent flags record preserves the legacy selection: Hyper-V on X64, or the
+existing SEC `x2` platform argument on AArch64. Thus an older AArch64 loader
+passing Generic remains Generic even with the bit clear; setting the bit can
+disable Hyper-V but never re-enable it. SEC publishes the resolved ARM policy
+through its existing platform-type PPI before making any Hyper-V call.
+Only X64 needs supplied timer frequencies. AArch64 keeps its architectural
+counter and timer.
 
 The loader supplies `UEFI_CONFIG_X64_TIMER_INFORMATION` (type `0x29`, 24 bytes)
 anywhere after the configuration blob's `StructureCount` record. It contains
@@ -78,13 +79,29 @@ Before SEC entry, the loader must populate the complete configuration blob,
 make all `StructureCount.TotalConfigBlobSize` bytes readable through the
 initial firmware mapping, and preserve the blob unchanged for the firmware's
 lifetime. `PlatformConfigLib` provides the same phase-independent address to
-SEC-time timer consumers and PEI. The early reader walks only record headers,
-checks their lengths and the total count/size, skips unrelated records, and
-rejects duplicate or malformed flags/timer input and missing clocks when
-Hyper-V is disabled. Failure diagnostics write directly to the BIOS device
-without timestamped logging. It relies on the loader's
-readable-extent guarantee; it does not discover RAM backing. PEI subsequently
-validates the complete configuration and checks the captured timer values.
+SEC-time configuration and PEI. Its bounded record iterator is shared by the
+early reader and the full PEI parser, checking lengths, count/size and duplicate
+flags/timer records before exposing payloads. The early reader validates policy
+and clocks without services, logging or global state; PEI retains its full
+semantic processing. It relies on the loader's readable-extent guarantee, not
+RAM-backing discovery. Early failures report directly to the BIOS device without
+timestamped logging.
+
+X64 clock initialization is explicit, never triggered by a counter read.
+SEC uses the existing isolation register handoff before logging, and defers
+logging until isolation exception handlers are installed. Small PEI/DXE core
+entry-point adapters initialize clocks before the cores' pre-constructor
+diagnostics. Other modules use the `TimerLib` constructor, ordered before
+logger constructors that consume it. Repeated initialization is harmless.
+Each linked image retains only its clock snapshot, resolved from the same
+immutable input; this is not a firmware-global mutable cache or a new handoff
+protocol. Counter reads neither parse configuration nor issue CPUID.
+
+Platform policy belongs to `PlatformConfigLib`, not the timer adapter. PEI
+initializes `PcdHvEnabled` independently of TimerLib. CVMs keep their existing
+configuration and timer paths and do not read ordinary configuration in SEC.
+After SEC, `MsGetIsolationConfiguration()` is the shared PCD-free isolation
+probe; it validates NONE/VBS/SNP/TDX and rejects unknown types.
 
 OpenVMM reads the guest-visible clocks from its `virt` partition capabilities
 and supplies the opt-out flag and timer record automatically:
@@ -109,23 +126,31 @@ timer configuration parsing and the `PlatformTimerLib` implementation remain
 in `MsvmPkg`. AArch64 already uses the architectural virtual counter and timer
 and does not need the X64 record.
 
-The early parser and selector have host-only tests. On ARM64 Linux, run:
+The common parser, eager timer initialization and core entry boundaries have
+host-only tests. On ARM64 Linux, run:
 
 ```bash
 clang -std=c11 -Wall -Wextra -Werror -fshort-wchar \
   -I MU_BASECORE/MdePkg/Include -I MU_BASECORE/MdePkg/Include/AArch64 \
-  -I MsvmPkg/Include MsvmPkg/Library/PlatformTimerLib/Parse.c \
-  MsvmPkg/Library/PlatformTimerLib/UnitTest/TimerConfigTest.c -o /tmp/timer-config-tests
-/tmp/timer-config-tests
+  -I MsvmPkg/Include MsvmPkg/Library/PlatformConfigLib/Parse.c \
+  MsvmPkg/Library/PlatformConfigLib/UnitTest/ConfigTest.c -o /tmp/platform-config-tests
+/tmp/platform-config-tests
 
 clang -std=c11 -Wall -Wextra -Werror -fshort-wchar -include Base.h \
-  -D_PCD_VALUE_PcdBiosBaseAddress=0x28 \
   -I MU_BASECORE/MdePkg/Include -I MU_BASECORE/MdePkg/Include/X64 \
   -I MsvmPkg/Include -I VmPlatformPkg/Include \
   MsvmPkg/Library/MsBaseLib/Cpuid.c \
-  MsvmPkg/Library/PlatformTimerLib/Parse.c \
+  MsvmPkg/Library/HvTimerLib/HvTimerLib.c \
+  MsvmPkg/Library/PlatformConfigLib/Parse.c \
   MsvmPkg/Library/PlatformTimerLib/UnitTest/SelectorTest.c -o /tmp/platform-selector-tests
 /tmp/platform-selector-tests
+
+clang -std=c11 -Wall -Wextra -Werror -fshort-wchar -DTEST_PEI \
+  -I MU_BASECORE/MdePkg/Include -I MU_BASECORE/MdePkg/Include/X64 \
+  -I MsvmPkg/Include MsvmPkg/Library/CoreEntryPointLib/UnitTest/EntryTest.c \
+  -o /tmp/core-entry-tests
+/tmp/core-entry-tests
+# Repeat without -DTEST_PEI to test the DXE entry point.
 ```
 
 ## Contributing

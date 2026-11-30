@@ -9,9 +9,9 @@
   FILE_GUID = 462ca24e-7d7b-4eca-9d38-e707a41f85cb
   MODULE_TYPE = BASE
   LIBRARY_CLASS = PlatformTimerLib
+  CONSTRUCTOR = PlatformTimerLibConstructor
 
 [Sources]
-  Parse.c
   PlatformTimerLib.c
 
 [Packages]
@@ -20,10 +20,5 @@
   VmPlatformPkg/VmPlatformPkg.dec
 
 [LibraryClasses]
-  BaseLib
-  IoLib
   MsBaseLib
   PlatformConfigLib
-
-[FixedPcd]
-  gMsvmPkgTokenSpaceGuid.PcdBiosBaseAddress

@@ -38,6 +38,7 @@
 
 [Packages.X64]
   UefiCpuPkg/UefiCpuPkg.dec
+  VmPlatformPkg/VmPlatformPkg.dec
 
 [Packages.AARCH64]
   ArmPkg/ArmPkg.dec
@@ -48,9 +49,11 @@
   DebugAgentLib
   DebugLib
   MsBaseLib
+  PlatformConfigLib
   StackCheckLib
 
 [LibraryClasses.X64]
+  PlatformTimerLib
   CpuLib
   PeCoffExtraActionLib
   PeCoffGetEntryPointLib

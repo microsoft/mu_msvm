@@ -31,9 +31,6 @@
 #include <Library/HobLib.h>
 #include <Library/SafeIntLib.h>
 #include <Library/PlatformConfigLib.h>
-#if defined (MDE_CPU_X64)
-  #include <MsvmPlatformTimer.h>
-#endif
 #include <AcpiReplacementTable.h>
 #include "AllowNamelessAggregate.h"
 #include "AssignStruct.h"
@@ -1243,10 +1240,12 @@ Return Value:
 
 --*/
 {
-  UINT32                       stringLength         = 0;
-  UEFI_CONFIG_HEADER           *header              = NULL;
-  UEFI_CONFIG_STRUCTURE_COUNT  *configCount         = NULL;
-  UINT32                       calculatedConfigSize = 0;
+  UINT32                       stringLength = 0;
+  UEFI_CONFIG_HEADER           *header      = NULL;
+  UEFI_CONFIG_STRUCTURE_COUNT  *configCount = NULL;
+  PLATFORM_CONFIG_ITERATOR     Iterator;
+  CONST UEFI_CONFIG_HEADER     *NextHeader;
+  EFI_STATUS                   Status;
 
   //
   // Tracking to see if the config blob has all the required structures.
@@ -1283,54 +1282,21 @@ Return Value:
   } requiredStructures = { 0 };
  #endif
 
-  header = GetStartOfConfigBlob ();
-
-  //
-  // Read the first structure, which must be the structure describing the
-  // total number of structures.
-  //
-  DebugDumpUefiConfigStruct (header);
-  configCount = (UEFI_CONFIG_STRUCTURE_COUNT *)header;
-
-  //
-  // Sanity checks to make sure that the header is correct.
-  //
-  if ((header->Type != UefiConfigStructureCount) ||
-      (configCount->TotalStructureCount <= 1))
-  {
-    DEBUG ((DEBUG_ERROR, "*** Malformed Header (Structure count) \n"));
-    FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
-  }
-
-  if (EFI_ERROR (VerifyStructureLength (header))) {
-    DEBUG ((DEBUG_ERROR, "*** Malformed Header Length (Structure count) \n"));
-    FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
-  }
-
+  configCount = (UEFI_CONFIG_STRUCTURE_COUNT *)GetStartOfConfigBlob ();
+  PEI_FAIL_FAST_IF_FAILED (
+    InitializePlatformConfigIterator (
+      configCount,
+      configCount->TotalConfigBlobSize,
+      &Iterator
+      )
+    );
+  DebugDumpUefiConfigStruct (&configCount->Header);
   PEI_FAIL_FAST_IF_FAILED (PcdSet32S (PcdConfigBlobSize, configCount->TotalConfigBlobSize));
 
-  //
-  // Advance past initial header to other structures.
-  //
-  calculatedConfigSize += header->Length;
-  header                = (UEFI_CONFIG_HEADER *)((UINT64)header + header->Length);
-
-  //
-  // Loop through the remaining structures.
-  //
-  for (UINT64 i = 1; i < configCount->TotalStructureCount; i++) {
+  while ((Status = NextPlatformConfigRecord (&Iterator, &NextHeader)) == EFI_SUCCESS) {
+    header = (UEFI_CONFIG_HEADER *)(UINTN)NextHeader;
     if (EFI_ERROR (VerifyStructureLength (header))) {
       DEBUG ((DEBUG_ERROR, "*** Malformed Header Length\n"));
-      FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
-    }
-
-    if (calculatedConfigSize > configCount->TotalConfigBlobSize) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "Config offset of 0x%x is greater than the actual size of 0x%x\n",
-        calculatedConfigSize,
-        configCount->TotalConfigBlobSize
-        ));
       FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
     }
 
@@ -1339,16 +1305,7 @@ Return Value:
     switch (header->Type) {
       case UefiConfigX64TimerInformation:
       {
- #if defined (MDE_CPU_X64)
-        CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *Information = GetPlatformTimerInformation ();
-        if ((Information != NULL) &&
-            (CompareMem (Information, header, sizeof (*Information)) != 0))
-        {
-          DEBUG ((DEBUG_ERROR, "Invalid X64 timer information\n"));
-          FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
-        }
-
- #else
+ #if defined (MDE_CPU_AARCH64)
         DEBUG ((DEBUG_ERROR, "X64 timer information supplied to AARCH64 firmware\n"));
         FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
  #endif
@@ -1771,18 +1728,14 @@ Return Value:
         break;
       }
     }
+  }
 
-    calculatedConfigSize += header->Length;
-    header                = (UEFI_CONFIG_HEADER *)((UINT64)header + header->Length);
+  if (Status != EFI_NOT_FOUND) {
+    PEI_FAIL_FAST_IF_FAILED (Status);
   }
 
   if (requiredStructures.AsUINT64 != AllStructuresFound) {
     DEBUG ((DEBUG_ERROR, "Missing required structures, found structures: 0x%x\n", requiredStructures.AsUINT64));
-    FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
-  }
-
-  if (configCount->TotalConfigBlobSize != calculatedConfigSize) {
-    DEBUG ((DEBUG_ERROR, "Reported config size of 0x%x did not match actual size of 0x%x\n", configCount->TotalConfigBlobSize, calculatedConfigSize));
     FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
   }
 

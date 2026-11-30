@@ -16,7 +16,7 @@
 #include <Library/PcdLib.h>
 #include <Library/HvHypercallLib.h>
 #if defined (MDE_CPU_X64)
-  #include <MsvmPlatformTimer.h>
+  #include <Library/PlatformConfigLib.h>
 #endif
 #include "MsCpuid.h"
 
@@ -52,14 +52,21 @@ Return Value:
   UINT64                                 sharedGpaCanonicalizationBitmask;
   EFI_STATUS                             status = EFI_SUCCESS;
   UINT32                                 virtualAddressBits;
+  BOOLEAN                                HvEnabled;
 
-  if (!IsPlatformHyperVEnabled ()) {
-    PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdHvEnabled, FALSE));
+  PEI_FAIL_FAST_IF_FAILED (MsGetIsolationConfiguration (&isolationConfiguration));
+  if (isolationConfiguration.IsolationType == HV_PARTITION_ISOLATION_TYPE_NONE) {
+    PEI_FAIL_FAST_IF_FAILED (ReadPlatformConfiguration (TRUE, &HvEnabled, NULL));
+    PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdHvEnabled, HvEnabled));
+  } else {
+    HvEnabled = TRUE;
+  }
+
+  if (!HvEnabled) {
     DEBUG ((DEBUG_INFO, "%a - Hyper-V disabled by loader configuration\n", __func__));
     return;
   }
 
-  PEI_FAIL_FAST_IF_FAILED (MsGetIsolationConfiguration (&isolationConfiguration));
   if (isolationConfiguration.IsolationType == HV_PARTITION_ISOLATION_TYPE_NONE) {
     DEBUG ((DEBUG_INFO, "%a - Isolation is not present \n", __func__));
     return;

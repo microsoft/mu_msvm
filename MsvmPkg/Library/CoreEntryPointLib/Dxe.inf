@@ -1,0 +1,24 @@
+## @file
+# X64 DXE core entry with explicit early clock initialization.
+# Copyright (c) Microsoft Corporation.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = MsvmDxeCoreEntryPoint
+  FILE_GUID = 0fb98a3b-321e-4e1b-9a41-d8bf5662c2d5
+  MODULE_TYPE = DXE_CORE
+  LIBRARY_CLASS = DxeCoreEntryPoint|DXE_CORE
+
+[Sources]
+  Dxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MsvmPkg/MsvmPkg.dec
+  VmPlatformPkg/VmPlatformPkg.dec
+
+[LibraryClasses]
+  PlatformConfigLib
+  PlatformTimerLib
+  StackCheckLib

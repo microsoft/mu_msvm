@@ -20,6 +20,20 @@
   #include <Library/HvHypercallLib.h>
 #endif
 
+RETURN_STATUS
+EFIAPI
+HvTimerLibConstructor (
+  VOID
+  )
+{
+  // Keep the logger's direct TimerLib dependency constructor-ordered, even
+  // where DebugLib/BaseLib introduce dependency cycles through the logger.
+ #if defined (MDE_CPU_X64)
+  InitializePlatformTimerFromCpuid ();
+ #endif
+  return RETURN_SUCCESS;
+}
+
 VOID
 EFIAPI
 Stall100ns (
