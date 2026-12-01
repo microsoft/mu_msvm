@@ -825,6 +825,7 @@ DebugDumpUefiConfigStruct (
       DEBUG ((DEBUG_VERBOSE, "\tMemoryProtectionMode: %u\n", flags->Flags.MemoryProtectionMode));
       DEBUG ((DEBUG_VERBOSE, "\tWatchdogEnabled: %u\n", flags->Flags.WatchdogEnabled));
       DEBUG ((DEBUG_VERBOSE, "\tTpmLocalityRegsEnabled: %u\n", flags->Flags.TpmLocalityRegsEnabled));
+      DEBUG ((DEBUG_VERBOSE, "\tTpmLargeBuffersEnabled: %u\n", flags->Flags.TpmLargeBuffersEnabled));
       DEBUG ((DEBUG_VERBOSE, "\tMtrrsInitializedAtLoad: %u\n", flags->Flags.MtrrsInitializedAtLoad));
       DEBUG ((DEBUG_VERBOSE, "\tVmbusDisabled: %u\n", flags->Flags.VmbusDisabled));
       DEBUG ((DEBUG_VERBOSE, "\tForceDmaBounceEnabled: %u\n", flags->Flags.ForceDmaBounceEnabled));
@@ -1004,6 +1005,7 @@ ConfigSetUefiConfigFlags (
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdMediaPresentEnabledByDefault, (UINT8)ConfigFlags->Flags.MediaPresentEnabledByDefault));
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdWatchdogEnabled, (UINT8)ConfigFlags->Flags.WatchdogEnabled));
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdTpmLocalityRegsEnabled, (UINT8)ConfigFlags->Flags.TpmLocalityRegsEnabled));
+  PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdTpmLargeBuffersEnabled, (UINT8)ConfigFlags->Flags.TpmLargeBuffersEnabled));
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdMtrrsInitializedAtLoad, (UINT8)ConfigFlags->Flags.MtrrsInitializedAtLoad));
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdVmbusEnabled, !ConfigFlags->Flags.VmbusDisabled));
 

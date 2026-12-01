@@ -58,7 +58,7 @@ frequency-specific macro:
 stuart_build -c MsvmPkg/PlatformBuild.py TARGET=RELEASE TOOL_CHAIN_TAG=CLANGPDB BLD_*_USE_LEGACY_C_CORE=TRUE
 ```
 
-On both architectures, `HvDisabled` (bit 34) in the existing
+On both architectures, `HvDisabled` (bit 35) in the existing
 `UEFI_CONFIG_FLAGS` record opts ordinary boots out of Hyper-V. A clear bit or
 absent flags record preserves the legacy selection: Hyper-V on X64, or the
 existing SEC `x2` platform argument on AArch64. Thus an older AArch64 loader

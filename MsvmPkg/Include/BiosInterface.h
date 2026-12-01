@@ -715,8 +715,9 @@ typedef struct _UEFI_CONFIG_FLAGS {
     UINT64    PciResourcesPreAssigned      : 1;
     UINT64    ForceDmaBounceEnabled        : 1;
     UINT64    IpmiEnabled                  : 1; // Expose the emulated IPMI BMC via SMBIOS Type 38.
+    UINT64    TpmLargeBuffersEnabled       : 1;
     UINT64    HvDisabled                   : 1; // Opt out of Hyper-V on ordinary boots.
-    UINT64    Reserved                     : 29;
+    UINT64    Reserved                     : 28;
   } Flags;
 } UEFI_CONFIG_FLAGS;
 

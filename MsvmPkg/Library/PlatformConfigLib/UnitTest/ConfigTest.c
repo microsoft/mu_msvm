@@ -89,12 +89,25 @@ main (
     }
   }
 
-  Blob                        = mBlob;
-  Blob.Flags.Flags.HvDisabled = 1;
+  Blob                                    = mBlob;
+  Blob.Flags.Flags.TpmLargeBuffersEnabled = 1;
   UINT64  Bits;
 
   memcpy (&Bits, &Blob.Flags.Flags, sizeof (Bits));
   assert (Bits == (1ULL << 34));
+  assert (Parse (&Blob, sizeof (Blob), TRUE, TRUE, &Hv, &Timer) == EFI_SUCCESS);
+  assert (Hv);
+  Blob.Flags.Flags.HvDisabled = 1;
+  memcpy (&Bits, &Blob.Flags.Flags, sizeof (Bits));
+  assert (Bits == (3ULL << 34));
+  assert (Parse (&Blob, sizeof (Blob), TRUE, TRUE, &Hv, &Timer) == EFI_SUCCESS);
+  assert (!Hv);
+
+  Blob                        = mBlob;
+  Blob.Flags.Flags.HvDisabled = 1;
+
+  memcpy (&Bits, &Blob.Flags.Flags, sizeof (Bits));
+  assert (Bits == (1ULL << 35));
   Blob.Flags.Flags.Reserved                 = 1;
   Blob.Flags.Flags.SerialControllersEnabled = 1;
   // Every ordering of flags, clocks and an unrelated record.
