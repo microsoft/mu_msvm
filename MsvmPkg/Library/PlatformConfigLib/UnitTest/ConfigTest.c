@@ -155,8 +155,8 @@ main (
     assert (Parse (&Blob, Size, TRUE, TRUE, &Hv, &Timer) == EFI_INVALID_PARAMETER);
   }
 
-  for (UINTN Index = 0; Index < 4; Index++) {
-    UINT32  Lengths[] = { 0, 4, 12, MAX_UINT32 };
+  for (UINTN Index = 0; Index < 5; Index++) {
+    UINT32  Lengths[] = { 0, 4, 12, MAX_UINT32, MAX_UINT32 - 7 };
     Blob                = mBlob;
     Blob.Unknown.Length = Lengths[Index];
     ExpectInvalid (&Blob);
