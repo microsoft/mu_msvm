@@ -1,7 +1,7 @@
 # Building MsvmPkg
 
 This guide covers cloning and building X64 and AARCH64 UEFI firmware from a Windows x64 host using PowerShell.
-The commands below build the C DXE core with CLANGPDB, as used by platform CI.
+The recipe explicitly selects the C DXE core with CLANGPDB; platform CI builds both C and Patina variants.
 
 ## Prerequisites
 
@@ -42,31 +42,46 @@ python -m pip install -r pip-requirements.txt
 if ($LASTEXITCODE -ne 0) { throw 'Python dependency installation failed' }
 ```
 
-If `py` is unavailable, replace `py -3.12` with the full path to Python 3.12, typically
-`& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"`. A newly installed Python may not appear on `PATH`
-until a new terminal is opened. Adding the venv's `Scripts` directory to `PATH` avoids needing PowerShell activation
-scripts or changing execution policy. Repeat that `PATH` assignment in each new terminal. Recreate rather than move
-a venv: Windows console entry points embed its original path.
+If `py` is unavailable, replace `py -3.12` with
+`& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"`, or your Python 3.12 installation path.
+Adding `Scripts` to `PATH` avoids activation scripts and execution-policy changes.
+In each new terminal, return to the repository root and restore the Python environment:
+
+```powershell
+$venv = Join-Path (Split-Path $PWD.Path -Parent) 'mu_msvm-venv'
+$env:PATH = "$(Join-Path $venv 'Scripts');$env:PATH"
+```
+
+Recreate rather than move a venv: Windows console entry points embed its original path.
 
 ### Select Clang
 
-Stuart discovers Visual Studio's host tools automatically; a Developer Command Prompt is not required for CLANGPDB.
-Choose the Clang installation explicitly and include a trailing directory separator:
+Stuart discovers Visual Studio's host tools automatically; no Developer Command Prompt is needed.
+Set `CLANG_BIN` in each new terminal, including the trailing separator. For standalone LLVM:
+
+```powershell
+$env:CLANG_BIN = 'C:\Program Files\LLVM\bin\'
+```
+
+For Visual Studio's bundled Clang instead:
 
 ```powershell
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'Visual Studio C++ tools were not found' }
 $env:CLANG_BIN = Join-Path $vs 'VC\Tools\Llvm\x64\bin\'
+```
+
+Verify the selected installation; `clang-format.exe` and `clang-tidy.exe` alone are not sufficient:
+
+```powershell
 foreach ($tool in @('clang.exe', 'clang-cl.exe', 'lld-link.exe', 'llvm-lib.exe')) {
 	if (-not (Test-Path (Join-Path $env:CLANG_BIN $tool))) { throw "Missing $tool in CLANG_BIN; install Clang or select standalone LLVM" }
 }
 & (Join-Path $env:CLANG_BIN 'clang.exe') --version
 ```
 
-Having `clang-format.exe` and `clang-tidy.exe` alone is not sufficient. For standalone LLVM, set
-`$env:CLANG_BIN = 'C:\Program Files\LLVM\bin\'` instead, or point it at an extracted portable distribution.
-For a non-elevated setup, download the **x86_64-pc-windows-msvc** archive from
+For a portable installation, download the **x86_64-pc-windows-msvc** archive from
 [LLVM 20.1.8](https://github.com/llvm/llvm-project/releases/tag/llvmorg-20.1.8), verify the published SHA-256 digest,
 and extract it outside the checkout with `tar -xJf <archive> -C <tools-directory>`. Point `CLANG_BIN` at the extracted
 `bin\` directory and rerun the executable checks above. The host archive is x86_64 even when building AARCH64 firmware.
@@ -84,7 +99,7 @@ foreach ($arch in @('X64', 'AARCH64')) {
 	foreach ($tool in @('stuart_setup', 'stuart_update', 'stuart_build')) {
 		$buildOptions = @()
 		if ($tool -eq 'stuart_build') {
-			$buildOptions = @('LaunchLogOnSuccess=FALSE')
+			$buildOptions = @('LaunchLogOnSuccess=FALSE', 'LaunchLogOnError=FALSE')
 		}
 		& $tool -c MsvmPkg/PlatformBuild.py @flavor @buildOptions
 		if ($LASTEXITCODE -ne 0) { throw "$tool failed for $arch with exit code $LASTEXITCODE" }
@@ -96,14 +111,14 @@ foreach ($arch in @('X64', 'AARCH64')) {
 ```
 
 `stuart_setup` initializes the required pinned submodules. `stuart_update` downloads pinned external tools, including
-BaseTools, NASM, and the ACPI compiler; these do not need separate manual installation. Keep the flavor arguments
-consistent across setup, update, and build. To build only one architecture, use `@('X64')` or `@('AARCH64')` in the outer loop.
-Quote arguments containing `*` or spaces as shown. Explicitly checking `$LASTEXITCODE` is necessary because
-`$ErrorActionPreference` alone does not reliably catch native command failures.
+BaseTools, NASM, and the ACPI compiler. Keep the flavor arguments consistent across all three commands.
+For one architecture, use `@('X64')` or `@('AARCH64')` in the outer loop.
+Check `$LASTEXITCODE` explicitly: `$ErrorActionPreference` alone does not reliably catch native command failures.
 
-The default architecture is X64 and the default toolchain is VS2022, so an unqualified `stuart_build` is not equivalent
-to this recipe. `BUILD_ARCH=AARCH64` selects the ARM platform; `-a` is the source-check architecture selector, not its replacement.
-`LaunchLogOnSuccess=FALSE` suppresses Notepad after successful builds; omit it for interactive log viewing.
+Defaults are X64, VS2022, and Patina, so an unqualified `stuart_build` is not equivalent to this recipe.
+Use `BUILD_ARCH=AARCH64` for ARM64 builds; `-a` selects architectures for source checks only.
+`LaunchLogOnSuccess=FALSE LaunchLogOnError=FALSE` suppresses Notepad after successful and failed builds;
+omit these options for interactive log viewing.
 
 ### Development Loop
 
@@ -111,22 +126,22 @@ After setup/update, rerun only the build for an ordinary source change:
 
 ```powershell
 stuart_build -c MsvmPkg/PlatformBuild.py BUILD_ARCH=X64 TARGET=RELEASE TOOL_CHAIN_TAG=CLANGPDB `
-	'BLD_*_USE_LEGACY_C_CORE=TRUE' LaunchLogOnSuccess=FALSE
+	'BLD_*_USE_LEGACY_C_CORE=TRUE' LaunchLogOnSuccess=FALSE LaunchLogOnError=FALSE
 if ($LASTEXITCODE -ne 0) { throw 'X64 release build failed' }
 ```
 
 Replace `BUILD_ARCH=X64` with `BUILD_ARCH=AARCH64` for ARM64, or `TARGET=RELEASE` with `TARGET=DEBUG` for debug builds.
 Rerun setup/update after changing branches, submodule pins, external dependency descriptors, or build flavor.
-For Patina, set `'BLD_*_USE_LEGACY_C_CORE=FALSE'` throughout setup/update/build; Stuart obtains the prebuilt core.
+For the default Patina core, change `'BLD_*_USE_LEGACY_C_CORE=TRUE'` to `FALSE` throughout setup/update/build;
+Stuart downloads the prebuilt core, so no Rust toolchain is needed.
 C and Patina use the same local output directory, so preserve artifacts before switching cores.
 
 ## Running CI Checks Locally
 
-Run the source checks from the repository root before opening a pull request. Install the Python dependencies and download the
-tools used by the checks on a new checkout or whenever their configuration changes:
+Run from the repository root using the Python environment above. Prepare the source-check tools on a new checkout
+or after their configuration changes:
 
 ```powershell
-python -m pip install -r pip-requirements.txt
 stuart_setup -c .\.pytool\CISettings.py
 stuart_update -c .\.pytool\CISettings.py
 ```
@@ -171,62 +186,30 @@ Review the resulting changes and rerun the full source-check command before comm
 
 ## Specialized Builds
 
-These examples assume the Python and Clang environment above. They use X64 DEBUG with CLANGPDB;
-check `$LASTEXITCODE` after each build before continuing.
+Add these arguments to the development-loop command; use `TARGET=DEBUG` for a debug build:
 
-### Debug-Enabled Build
+| Purpose | Additional Argument |
+| --- | --- |
+| WinDbg debugging | `'BLD_*_DEBUGGER_ENABLED=1'` |
+| Serial logging | `'BLD_*_DEBUGLIB_SERIAL=1'` |
 
-For interactive debugging with WinDbg:
-
-```powershell
-stuart_build -c MsvmPkg/PlatformBuild.py TOOL_CHAIN_TAG=CLANGPDB 'BLD_*_DEBUGGER_ENABLED=1' `
-	LaunchLogOnSuccess=FALSE
-```
-
-### Serial Logging Build
-
-For serial port debug output:
-
-```powershell
-stuart_build -c MsvmPkg/PlatformBuild.py TOOL_CHAIN_TAG=CLANGPDB 'BLD_*_DEBUGLIB_SERIAL=1' `
-	LaunchLogOnSuccess=FALSE
-```
-
-### Combined Debug + Serial Build
-
-```powershell
-stuart_build -c MsvmPkg/PlatformBuild.py TOOL_CHAIN_TAG=CLANGPDB `
-	'BLD_*_DEBUGGER_ENABLED=1' 'BLD_*_DEBUGLIB_SERIAL=1' LaunchLogOnSuccess=FALSE
-```
+Use both arguments for debugging with serial logging. See [Debugging](DEBUGGING.md) and [Logging](LOGGING.md) for runtime setup.
 
 ## Build Output Structure
 
-Build artifacts follow this path structure:
+Outputs are under `Build\Msvm<ARCH>\<TARGET>_<TOOLCHAIN>\`, for example `Build\MsvmX64\RELEASE_CLANGPDB\`:
 
-```
-{root}\Build\Msvm{architecture}\{flavor}_{toolchain}\
-├── FV\
-│   └── MSVM.fd                 # Main firmware image
-├── PDB\                        # Debug symbols
-└── ...
-```
+| Path Within Output Directory | Contents |
+| --- | --- |
+| `FV\MSVM.fd` | Firmware image |
+| `MAP\`, `PDB\` | Flattened symbols |
+| `BUILD_TOOLS_REPORT.*` | Tool versions |
+| `BUILD_REPORT.TXT` | Optional build report |
 
-**Path Variables:**
-- `{root}` = Root directory of the UEFI project
-- `{architecture}` = X64, AARCH64, etc.
-- `{flavor}` = DEBUG or RELEASE  
-- `{toolchain}` = CLANGPDB for the recipe above, or VS2022 for the default X64 build
-
-**Examples:**
-- `Build\MsvmX64\RELEASE_CLANGPDB\FV\MSVM.fd`
-- `Build\MsvmAARCH64\RELEASE_CLANGPDB\FV\MSVM.fd`
-
-`MAP\` and `PDB\` contain flattened symbol files. `BUILD_TOOLS_REPORT.*` records tool versions.
-To generate `BUILD_REPORT.TXT`, add `BUILDREPORTING=TRUE` and
+For the optional report, add `BUILDREPORTING=TRUE` and
 `'BUILDREPORT_TYPES=PCD DEPEX FLASH BUILD_FLAGS LIBRARY'` to `stuart_build`.
-`Build\BUILDLOG.txt`, `Build\SETUPLOG.txt`, and
-`Build\UPDATE_LOG.txt` are overwritten by subsequent invocations; preserve them before switching architectures
-when diagnosing a failure. Reports and symbols remain in their architecture-specific output directories.
+`Build\BUILDLOG.txt`, `Build\SETUPLOG.txt`, and `Build\UPDATE_LOG.txt` are overwritten on subsequent invocations;
+copy them before another run when diagnosing a failure.
 
 ## Troubleshooting
 
