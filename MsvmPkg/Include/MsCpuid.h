@@ -1,9 +1,12 @@
 // Copyright (c) Microsoft Corporation.
 // SPDX-License-Identifier: BSD-2-Clause-Patent
+
 #pragma once
+
+#include <Base.h>
+#include <Hv/HvGuestCpuid.h>
+
 #ifdef MDE_CPU_X64
-  #include <Base.h>
-  #include <Hv/HvGuestCpuid.h>
 
 void
 MsCpuid (

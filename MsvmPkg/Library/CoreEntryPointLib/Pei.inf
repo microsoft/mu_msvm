@@ -3,6 +3,9 @@
 # Copyright (c) Microsoft Corporation.
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 ##
+
+#Override : 00000002 | MdePkg/Library/PeiCoreEntryPoint/PeiCoreEntryPoint.inf | 6f6744f2d2a5d120783ccbea6bfa0770 | 2026-12-03T21-27-58 | 17647f6d13d9365a96b10c909b6fe58014a2b096
+
 [Defines]
   INF_VERSION = 0x00010005
   BASE_NAME = MsvmPeiCoreEntryPoint

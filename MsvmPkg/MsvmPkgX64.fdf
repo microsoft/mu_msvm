@@ -224,7 +224,6 @@ INF MsvmPkg/PlatformDeviceStateHelper/PlatformDeviceStateHelper.inf
 INF MsvmPkg/SerialDxe/SerialDxe.inf
 INF MsvmPkg/SmbiosPlatformDxe/SmbiosPlatformDxe.inf
 INF MsvmPkg/StorvscDxe/StorvscDxe.inf
-INF VmPlatformPkg/GenericLocalApicTimerDxe/LocalApicTimerDxe.inf
 INF MsvmPkg/SynicTimerDxe/SynicTimerDxe.inf
 INF MsvmPkg/SynthKeyDxe/SynthKeyDxe.inf
 INF MsvmPkg/VariableDxe/VariableDxe.inf
@@ -238,6 +237,8 @@ INF MsvmPkg/WatchdogTimerDxe/WatchdogTimerDxe.inf
 # VirtIo (virtio-blk over PCI) support, ported from OvmfPkg (VirtioPkg)
 INF VirtioPkg/Virtio10Dxe/Virtio10.inf
 INF VirtioPkg/VirtioBlkDxe/VirtioBlk.inf
+
+INF VmPlatformPkg/GenericLocalApicTimerDxe/LocalApicTimerDxe.inf
 
 !if $(PRM_ENABLE) == TRUE
 INF PrmPkg/PrmConfigDxe/PrmConfigDxe.inf
