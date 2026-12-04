@@ -509,6 +509,7 @@ enum UefiStructureType {
   UefiConfigIort                           = 0x27,
   UefiConfigPcieBarApertures               = 0x28,
   UefiConfigX64TimerInformation            = 0x29,
+  UefiConfigSmbiosFirmwareName             = 0x2A,
 };
 
 //
@@ -634,6 +635,11 @@ typedef struct _UEFI_CONFIG_SMBIOS_MEMORY_DEVICE_SERIAL_NUMBER {
   UEFI_CONFIG_HEADER    Header;
   UINT8                 MemoryDeviceSerialNumber[];
 } UEFI_CONFIG_SMBIOS_MEMORY_DEVICE_SERIAL_NUMBER;
+
+typedef struct _UEFI_CONFIG_SMBIOS_FIRMWARE_NAME {
+  UEFI_CONFIG_HEADER    Header;
+  UINT8                 FirmwareName[];
+} UEFI_CONFIG_SMBIOS_FIRMWARE_NAME;
 
 typedef struct _UEFI_CONFIG_SMBIOS_3_1_PROCESSOR_INFORMATION {
   UEFI_CONFIG_HEADER    Header;
