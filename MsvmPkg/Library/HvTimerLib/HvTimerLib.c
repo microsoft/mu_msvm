@@ -12,10 +12,27 @@
 #include <Library/TimerLib.h>
 #include <Library/IoLib.h>
 #include <Library/DebugLib.h>
+#if defined (MDE_CPU_X64)
+  #include <MsvmPlatformTimer.h>
+#endif
 
 #if defined (MDE_CPU_AARCH64)
   #include <Library/HvHypercallLib.h>
 #endif
+
+RETURN_STATUS
+EFIAPI
+HvTimerLibConstructor (
+  VOID
+  )
+{
+  // Keep the logger's direct TimerLib dependency constructor-ordered, even
+  // where DebugLib/BaseLib introduce dependency cycles through the logger.
+ #if defined (MDE_CPU_X64)
+  InitializePlatformTimerFromCpuid ();
+ #endif
+  return RETURN_SUCCESS;
+}
 
 VOID
 EFIAPI
@@ -126,6 +143,11 @@ Return Value:
 --*/
 {
  #if defined (MDE_CPU_X64)
+
+  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *information = GetPlatformTimerInformation ();
+  if (information != NULL) {
+    return DivU64x64Remainder (AsmReadTsc (), information->TscFrequency / 10000000, NULL);
+  }
 
   return AsmReadMsr64 (HvSyntheticMsrTimeRefCount);
 

@@ -15,8 +15,10 @@
 #include <Library/CrashDumpAgentLib.h>
 #include <Library/PcdLib.h>
 #include <Library/HvHypercallLib.h>
+#if defined (MDE_CPU_X64)
+  #include <Library/PlatformConfigLib.h>
+#endif
 #include "MsCpuid.h"
-#include "StaticAssert1.h"
 
 BOOLEAN  mParavisorPresent = FALSE;
 UINT32   mIsolationType    = UefiIsolationTypeNone;
@@ -45,67 +47,39 @@ Return Value:
 {
  #if defined (MDE_CPU_X64)
 
-  HV_CPUID_RESULT  cpuidResult;
-  UINT64           sharedGpaBoundary;
-  UINT64           sharedGpaCanonicalizationBitmask;
-  EFI_STATUS       status = EFI_SUCCESS;
-  UINT32           virtualAddressBits;
+  HV_HYPERVISOR_ISOLATION_CONFIGURATION  isolationConfiguration;
+  UINT64                                 sharedGpaBoundary;
+  UINT64                                 sharedGpaCanonicalizationBitmask;
+  EFI_STATUS                             status = EFI_SUCCESS;
+  UINT32                                 virtualAddressBits;
+  BOOLEAN                                HvEnabled;
 
-  MsCpuid (cpuidResult.AsUINT32, HvCpuIdFunctionVersionAndFeatures);
-  if (!cpuidResult.VersionAndFeatures.HypervisorPresent) {
-    DEBUG ((DEBUG_INFO, "%a - Hypervisor is not present \n", __func__));
+  PEI_FAIL_FAST_IF_FAILED (MsGetIsolationConfiguration (&isolationConfiguration));
+  if (isolationConfiguration.IsolationType == HV_PARTITION_ISOLATION_TYPE_NONE) {
+    PEI_FAIL_FAST_IF_FAILED (ReadPlatformConfiguration (TRUE, &HvEnabled, NULL));
+    PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdHvEnabled, HvEnabled));
+  } else {
+    HvEnabled = TRUE;
+  }
+
+  if (!HvEnabled) {
+    DEBUG ((DEBUG_INFO, "%a - Hyper-V disabled by loader configuration\n", __func__));
     return;
   }
 
-  MsCpuid (cpuidResult.AsUINT32, HvCpuIdFunctionHvInterface);
-  if (cpuidResult.HvInterface.Interface != HvMicrosoftHypervisorInterface) {
-    DEBUG ((DEBUG_INFO, "%a - Hypervisor interface is not present \n", __func__));
-    return;
-  }
-
-  MsCpuid (cpuidResult.AsUINT32, HvCpuIdFunctionMsHvFeatures);
-  if (!cpuidResult.MsHvFeatures.PartitionPrivileges.Isolation) {
+  if (isolationConfiguration.IsolationType == HV_PARTITION_ISOLATION_TYPE_NONE) {
     DEBUG ((DEBUG_INFO, "%a - Isolation is not present \n", __func__));
     return;
   }
 
-  MsCpuid (cpuidResult.AsUINT32, HvCpuidFunctionMsHvIsolationConfiguration);
-  switch (cpuidResult.MsHvIsolationConfiguration.IsolationType) {
-    case HV_PARTITION_ISOLATION_TYPE_VBS:
-    {
-      STATIC_ASSERT_1 (HV_PARTITION_ISOLATION_TYPE_VBS == UefiIsolationTypeVbs);
-    }
-      mIsolationType = UefiIsolationTypeVbs;
-      break;
-    case HV_PARTITION_ISOLATION_TYPE_SNP:
-    {
-      STATIC_ASSERT_1 (HV_PARTITION_ISOLATION_TYPE_SNP == UefiIsolationTypeSnp);
-    }
-      mIsolationType = UefiIsolationTypeSnp;
-      break;
-    case HV_PARTITION_ISOLATION_TYPE_TDX:
-    {
-      STATIC_ASSERT_1 (HV_PARTITION_ISOLATION_TYPE_TDX == UefiIsolationTypeTdx);
-    }
-      mIsolationType = UefiIsolationTypeTdx;
-      break;
-    case HV_PARTITION_ISOLATION_TYPE_NONE:
-    {
-      STATIC_ASSERT_1 (HV_PARTITION_ISOLATION_TYPE_NONE == UefiIsolationTypeNone);
-    }
-      return;
-    default:
-      ASSERT (FALSE);
-      return;
-  }
-
-  status = PcdSet32S (PcdIsolationArchitecture, mIsolationType);
+  mIsolationType = isolationConfiguration.IsolationType;
+  status         = PcdSet32S (PcdIsolationArchitecture, mIsolationType);
   if (EFI_ERROR (status)) {
     DEBUG ((DEBUG_ERROR, "Failed to set the PCD PcdIsolationArchitecture::0x%x \n", status));
     PEI_FAIL_FAST_IF_FAILED (status);
   }
 
-  if (cpuidResult.MsHvIsolationConfiguration.ParavisorPresent) {
+  if (isolationConfiguration.ParavisorPresent) {
     mParavisorPresent = TRUE;
     status            = PcdSetBoolS (PcdIsolationParavisorPresent, TRUE);
     if (EFI_ERROR (status)) {
@@ -114,14 +88,14 @@ Return Value:
     }
   }
 
-  if (cpuidResult.MsHvIsolationConfiguration.SharedGpaBoundaryActive) {
-    mSharedGpaBit                    = cpuidResult.MsHvIsolationConfiguration.SharedGpaBoundaryBits;
+  if (isolationConfiguration.SharedGpaBoundaryActive) {
+    mSharedGpaBit                    = isolationConfiguration.SharedGpaBoundaryBits;
     sharedGpaBoundary                = UINT64_C (1) << mSharedGpaBit;
     sharedGpaCanonicalizationBitmask = 0;
     virtualAddressBits               = 48;
-    if (cpuidResult.MsHvIsolationConfiguration.SharedGpaBoundaryBits == (virtualAddressBits - 1)) {
+    if (isolationConfiguration.SharedGpaBoundaryBits == (virtualAddressBits - 1)) {
       sharedGpaCanonicalizationBitmask = ~((UINT64_C (1) << virtualAddressBits) - 1);
-    } else if (cpuidResult.MsHvIsolationConfiguration.SharedGpaBoundaryBits > (virtualAddressBits - 1)) {
+    } else if (isolationConfiguration.SharedGpaBoundaryBits > (virtualAddressBits - 1)) {
       FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
     }
 

@@ -13,6 +13,7 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/MmioAllocationLib.h>
 #include <Library/PcdLib.h>
+#include <Library/SafeIntLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Vmbus/NtStatus.h>
@@ -256,7 +257,12 @@ VpciChannelReceivePacketCallback (
 
     DEBUG ((DEBUG_VPCI_INFO, "Recv VpciMsgBusRelations packet, number of child devices 0x%x\n", busRelationsPacket->Devices));
 
-    sizeRequired = context->DeviceCount * sizeof (VPCI_DEVICE_DESCRIPTION) + OFFSET_OF (VPCI_QUERY_BUS_RELATIONS, Devices);
+    if (EFI_ERROR (SafeUint32Mult (busRelationsPacket->DeviceCount, (UINT32)sizeof (VPCI_DEVICE_DESCRIPTION), &sizeRequired)) ||
+        EFI_ERROR (SafeUint32Add (sizeRequired, (UINT32)OFFSET_OF (VPCI_QUERY_BUS_RELATIONS, Devices), &sizeRequired)))
+    {
+      DEBUG ((DEBUG_ERROR, "VPCI bus relations size overflow\n"));
+      FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
+    }
 
     if (BufferLength < sizeRequired) {
       DEBUG ((DEBUG_ERROR, "Recv VPCI bus relations packet with not enough size for all devices.  Size: %x\n", BufferLength));
@@ -269,7 +275,7 @@ VpciChannelReceivePacketCallback (
     // Allocate a buffer to hold the child devices.
     context->DeviceCount = busRelationsPacket->DeviceCount;
     context->Devices     = AllocateCopyPool (
-                             context->DeviceCount * sizeof (VPCI_DEVICE_DESCRIPTION),
+                             sizeRequired - (UINT32)OFFSET_OF (VPCI_QUERY_BUS_RELATIONS, Devices),
                              busRelationsPacket->Devices
                              );
 
@@ -812,7 +818,7 @@ VpciChannelPdoSendAssignedResourcesMessage (
       Context->MappedBars[i].Size
       );
 
-    // For confidental VMs, MMIO is translated to a shared section of memory
+    // For confidential VMs, MMIO is translated to a shared section of memory
     // above the shared GPA boundary. This requires a translation which must be
     // reflected in config space, but not sent to the VSP.
     if (IsIsolated ()) {
@@ -1005,7 +1011,7 @@ VpciCreateChildDevice (
   // Open child device by child controller for tracking to support DisconnectController
   status = gBS->OpenProtocol (
                   Context->VpcivscContext->Handle,
-                  &gEfiEmclV2ProtocolGuid,
+                  &gMsvmEmclV2ProtocolGuid,
                   (VOID **)&dummyProtocol,
                   gImageHandle,
                   Context->Handle,
@@ -1157,7 +1163,7 @@ VpcivscDriverBindingSupported (
   // Get the vmbus protocol
   status = gBS->OpenProtocol (
                   ControllerHandle,
-                  &gEfiVmbusProtocolGuid,
+                  &gMsvmVmbusProtocolGuid,
                   (void **)&vmbus,
                   This->DriverBindingHandle,
                   ControllerHandle,
@@ -1232,7 +1238,7 @@ VpcivscDriverBindingStart (
 
   status = gBS->OpenProtocol (
                   ControllerHandle,
-                  &gEfiEmclV2ProtocolGuid,
+                  &gMsvmEmclV2ProtocolGuid,
                   (VOID **)&instance->Emcl,
                   This->DriverBindingHandle,
                   ControllerHandle,
@@ -1530,7 +1536,7 @@ Cleanup:
 
     gBS->CloseProtocol (
            ControllerHandle,
-           &gEfiEmclV2ProtocolGuid,
+           &gMsvmEmclV2ProtocolGuid,
            This->DriverBindingHandle,
            ControllerHandle
            );
@@ -1576,7 +1582,7 @@ VpcivscDriverBindingStop (
 
   status = gBS->OpenProtocol (
                   ControllerHandle,
-                  &gEfiEmclV2ProtocolGuid,
+                  &gMsvmEmclV2ProtocolGuid,
                   (VOID **)&Emcl,
                   This->DriverBindingHandle,
                   ControllerHandle,
@@ -1628,7 +1634,7 @@ VpcivscDriverBindingStop (
 
     gBS->CloseProtocol (
            ControllerHandle,
-           &gEfiEmclV2ProtocolGuid,
+           &gMsvmEmclV2ProtocolGuid,
            This->DriverBindingHandle,
            ControllerHandle
            );
@@ -1788,7 +1794,7 @@ Return Value:
   status = EfiTestManagedDevice (
              ControllerHandle,
              gVpcivscDriverBinding.DriverBindingHandle,
-             &gEfiEmclV2ProtocolGuid
+             &gMsvmEmclV2ProtocolGuid
              );
   if (EFI_ERROR (status)) {
     return status;

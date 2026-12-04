@@ -21,7 +21,7 @@ typedef struct _EMCL_LIB_COMPLETION_CONTEXT {
   UINT32       PacketSize;
 } EMCL_LIB_COMPLETION_CONTEXT;
 
-extern EFI_GUID  gEfiEmclTagProtocolGuid;
+extern EFI_GUID  gMsvmEmclTagProtocolGuid;
 extern EFI_GUID  gEfiVmbusChannelDevicePathGuid;
 
 EFI_STATUS
@@ -35,7 +35,7 @@ EmclInstallProtocol (
 Routine Description:
 
     This method connects a device handle with the EMCL driver.
-    The device handle has to have VMBUS protocoll installed.
+    The device handle has to have VMBUS protocol installed.
 
 Arguments:
 
@@ -56,7 +56,7 @@ Return Value:
 
   status = gBS->LocateHandle (
                   ByProtocol,
-                  &gEfiEmclTagProtocolGuid,
+                  &gMsvmEmclTagProtocolGuid,
                   NULL,
                   &handleBufferSize,
                   &handle
@@ -118,7 +118,7 @@ Return Value:
 
   status = gBS->LocateHandle (
                   ByProtocol,
-                  &gEfiEmclTagProtocolGuid,
+                  &gMsvmEmclTagProtocolGuid,
                   NULL,
                   &handleBufferSize,
                   &handle

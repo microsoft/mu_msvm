@@ -29,12 +29,18 @@
 [Sources]
     SynicTimer.c
 
+[LibraryClasses.X64]
+    PlatformTimerLib
+
+[Packages.X64]
+    VmPlatformPkg/VmPlatformPkg.dec
+
 [Protocols]
     gEfiTimerArchProtocolGuid       ## PRODUCES
-    gEfiHvProtocolGuid              ## CONSUMES
+    gMsvmHvProtocolGuid             ## CONSUMES
 
 [Depex]
-    gEfiHvProtocolGuid
+    gMsvmHvProtocolGuid
 
 [Pcd]
     gMsvmPkgTokenSpaceGuid.PcdSynicTimerSintIndex               ## CONSUMES

@@ -13,6 +13,7 @@
     MODULE_TYPE                    = BASE
     VERSION_STRING                 = 1.0
     LIBRARY_CLASS                  = TimerLib
+    CONSTRUCTOR                    = HvTimerLibConstructor
 
 [Sources]
     HvTimerLib.c
@@ -29,4 +30,8 @@
 
 [LibraryClasses.X64]
     IoLib
+    PlatformTimerLib
+
+[Packages.X64]
+    VmPlatformPkg/VmPlatformPkg.dec
 

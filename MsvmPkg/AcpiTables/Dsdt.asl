@@ -393,7 +393,7 @@ DefinitionBlock (
             //     Name(_PS3, 0)
             // This is intentionally a do-nothing method in case any version of Windows requires _PS3 to be implemented
 
-            Method(_PS3, 0) { return(STA) }
+            Method(_PS3, 0) { }
 
             // TODO: SPIs are not available to the guest on AARCH64, which is what
             // PcdVmbusVector is currently defined as. Supposedly it should use a PPI,
@@ -1171,7 +1171,7 @@ DefinitionBlock (
 
             // LSRM - Generic Method for Child _LSRs.
             // Arg0: Integer(DWORD) Byte Offset.
-            // Arg1: Integer(DWORD) Tranfer Byte Length.
+                // Arg1: Integer(DWORD) Transfer Byte Length.
             // Arg2: Integer Device Index.
             Method (LSRM, 3, Serialized, 0, {PkgObj})
             {

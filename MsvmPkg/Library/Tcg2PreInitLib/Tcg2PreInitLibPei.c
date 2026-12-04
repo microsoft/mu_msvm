@@ -1,5 +1,5 @@
 /** @file
-  Tpm2 intialization hooks specific to the MSFT0101 virtual TPM device.
+  Tpm2 initialization hooks specific to the MSFT0101 virtual TPM device.
 
   Copyright (c) Microsoft Corporation.
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -44,8 +44,10 @@ MsvmTpmDeviceInitEarlyBoot (
   EFI_PHYSICAL_ADDRESS  CrBuffer = 0;
   UINT32                TpmIoEstablishedResponse;
   UINT64                TpmBaseAddress;
+  UINTN                 Pages;
 
-  Status = PeiServicesAllocatePages (EfiRuntimeServicesData, 2, &CrBuffer);
+  Pages  = PcdGetBool (PcdTpmLargeBuffersEnabled) ? 4 : 2;
+  Status = PeiServicesAllocatePages (EfiRuntimeServicesData, Pages, &CrBuffer);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a - Failed to allocate CRB for TPM device!\n", __func__));
     return Status;
@@ -61,7 +63,7 @@ MsvmTpmDeviceInitEarlyBoot (
 
   DEBUG ((DEBUG_VERBOSE, "%a - CrBuffer == 0x%016lX\n", __func__, CrBuffer));
 
-  ZeroMem ((UINT8 *)CrBuffer, 2 * EFI_PAGE_SIZE);
+  ZeroMem ((UINT8 *)CrBuffer, Pages * EFI_PAGE_SIZE);
 
   TpmBaseAddress  = FixedPcdGet64 (PcdTpmBaseAddress);
   TpmBaseAddress += PcdGetBool (PcdTpmLocalityRegsEnabled) ? 0x40 : 0;
@@ -103,7 +105,7 @@ MsvmTpmDeviceInitEarlyBoot (
                   some of these behaviors twice.
 
   @retval EFI_SUCCESS     The entry point executed successfully.
-  @retval other           Some error occured when executing this entry point.
+  @retval other           Some error occurred when executing this entry point.
 
 **/
 EFI_STATUS

@@ -238,6 +238,8 @@ INF MsvmPkg/WatchdogTimerDxe/WatchdogTimerDxe.inf
 INF VirtioPkg/Virtio10Dxe/Virtio10.inf
 INF VirtioPkg/VirtioBlkDxe/VirtioBlk.inf
 
+INF VmPlatformPkg/GenericLocalApicTimerDxe/LocalApicTimerDxe.inf
+
 !if $(PRM_ENABLE) == TRUE
 INF PrmPkg/PrmConfigDxe/PrmConfigDxe.inf
 INF PrmPkg/Samples/PrmSampleAcpiParameterBufferModule/PrmSampleAcpiParameterBufferModule.inf

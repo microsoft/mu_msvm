@@ -155,14 +155,14 @@ struct _EFI_EMCL_PROTOCOL {
   EFI_EMCL_DESTROY_GPA_RANGE       DestroyGpaRange;
 };
 
-extern EFI_GUID  gEfiEmclProtocolGuid;
+extern EFI_GUID  gMsvmEmclProtocolGuid;
 
 //
 // VERSION 2 of EMCL interface
 //
 
 // Modify the handling of ExternalBuffers in scenarios
-// where the data is transfered in a bounce buffer.
+// where the data is transferred in a bounce buffer.
 // Data In Only and Data Out Only are mutually exclusive
 #define EMCL_SEND_FLAG_DATA_IN_ONLY   0x1
 #define EMCL_SEND_FLAG_DATA_OUT_ONLY  0x2
@@ -185,4 +185,4 @@ struct _EFI_EMCL_V2_PROTOCOL {
   EFI_EMCL_SEND_PACKET_EX    SendPacketEx;
 };
 
-extern EFI_GUID  gEfiEmclV2ProtocolGuid;
+extern EFI_GUID  gMsvmEmclV2ProtocolGuid;

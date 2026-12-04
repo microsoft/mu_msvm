@@ -102,7 +102,7 @@ Return Value:
 
   status = gBS->OpenProtocol (
                   ControllerHandle,
-                  &gEfiVmbusProtocolGuid,
+                  &gMsvmVmbusProtocolGuid,
                   (VOID **)&vmbus,
                   This->DriverBindingHandle,
                   ControllerHandle,
@@ -145,7 +145,7 @@ Routine Description:
     Starts the device.
      -  Binds to the EMCL protocol.
      -  Creates the driver context.
-     -  Opens the vmbus channel and intializes with the VSP.
+    -  Opens the vmbus channel and initializes with the VSP.
      -  Exposes the GOP protocol interface.
 
 Arguments:
@@ -192,7 +192,7 @@ Return Value:
 
   status = gBS->OpenProtocol (
                   ControllerHandle,
-                  &gEfiEmclProtocolGuid,
+                  &gMsvmEmclProtocolGuid,
                   (VOID **)&context->Emcl,
                   This->DriverBindingHandle,
                   ControllerHandle,
@@ -304,7 +304,7 @@ Return Value:
   //
   status = gBS->InstallMultipleProtocolInterfaces (
                   &context->Handle,
-                  &mMsGopOverrideProtocolGuid,
+                  &gMsGopOverrideProtocolGuid,
                   &context->GraphicsOutput,
                   NULL
                   );
@@ -328,7 +328,7 @@ Cleanup:
 
     gBS->CloseProtocol (
            ControllerHandle,
-           &gEfiEmclProtocolGuid,
+           &gMsvmEmclProtocolGuid,
            This->DriverBindingHandle,
            ControllerHandle
            );
@@ -378,7 +378,7 @@ Return Value:
 
   status = gBS->OpenProtocol (
                   ControllerHandle,
-                  &mMsGopOverrideProtocolGuid,
+                  &gMsGopOverrideProtocolGuid,
                   (VOID **)&GraphicsOutput,
                   This->DriverBindingHandle,
                   ControllerHandle,
@@ -399,7 +399,7 @@ Return Value:
   //
   status = gBS->UninstallMultipleProtocolInterfaces (
                   context->Handle,
-                  &mMsGopOverrideProtocolGuid,
+                  &gMsGopOverrideProtocolGuid,
                   &context->GraphicsOutput,
                   NULL
                   );
@@ -408,7 +408,7 @@ Return Value:
   //
   gBS->CloseProtocol (
          ControllerHandle,
-         &gEfiEmclProtocolGuid,
+         &gMsvmEmclProtocolGuid,
          This->DriverBindingHandle,
          ControllerHandle
          );

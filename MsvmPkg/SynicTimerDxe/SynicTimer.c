@@ -15,6 +15,9 @@
 #include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
 #include <Library/UefiBootServicesTableLib.h>
+#if defined (MDE_CPU_X64)
+  #include <MsvmPlatformTimer.h>
+#endif
 
 EFI_STATUS
 EFIAPI
@@ -304,6 +307,13 @@ Return Value:
 {
   EFI_STATUS  status;
 
+ #if defined (MDE_CPU_X64)
+  if (GetPlatformTimerInformation () != NULL) {
+    return EFI_UNSUPPORTED;
+  }
+
+ #endif
+
   mSintIndex  = PcdGet8 (PcdSynicTimerSintIndex);
   mTimerIndex = PcdGet8 (PcdSynicTimerTimerIndex);
 
@@ -313,7 +323,7 @@ Return Value:
   //
   ASSERT_PROTOCOL_ALREADY_INSTALLED (NULL, &gEfiTimerArchProtocolGuid);
 
-  status = gBS->LocateProtocol (&gEfiHvProtocolGuid, NULL, (VOID **)&mHv);
+  status = gBS->LocateProtocol (&gMsvmHvProtocolGuid, NULL, (VOID **)&mHv);
   if (EFI_ERROR (status)) {
     DEBUG ((EFI_D_ERROR, "--- %a: failed to locate the HV protocol - %r \n", __func__, status));
     goto Cleanup;

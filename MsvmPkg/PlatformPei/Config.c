@@ -30,6 +30,7 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/HobLib.h>
 #include <Library/SafeIntLib.h>
+#include <Library/PlatformConfigLib.h>
 #include <AcpiReplacementTable.h>
 #include "AllowNamelessAggregate.h"
 #include "AssignStruct.h"
@@ -540,7 +541,7 @@ DebugDumpHmat (
         break;
 
       default:
-        DEBUG ((DEBUG_VERBOSE, "Uknown HMAT entry type %x\n", (UINT32)hmatEntryHeader->Type));
+        DEBUG ((DEBUG_VERBOSE, "Unknown HMAT entry type %x\n", (UINT32)hmatEntryHeader->Type));
         break;
     }
 
@@ -608,22 +609,7 @@ Return Value:
 
 --*/
 {
- #if defined (MDE_CPU_X64)
-  //
-  // On X64, the config blob starts after the end of the firmware, and after
-  // some misc. pages (including space for the pagetables and GDT entries).
-  //
-  UINT64  configBlobBase =
-    PcdGet64 (PcdFdBaseAddress) +
-    PcdGet32 (PcdFdSize) +
-    SIZE_4KB * MISC_PAGE_COUNT_TOTAL;
- #elif defined (MDE_CPU_AARCH64)
-  //
-  // On AARCH64, the config blob starts after the end of the firmware, and
-  // after the pagetables and stack/heap, at the start of system ram.
-  //
-  UINT64  configBlobBase = PcdGet64 (PcdSystemMemoryBaseAddress);
- #endif
+  UINT64  configBlobBase = GetPlatformConfigBlobAddress ();
 
   DEBUG ((DEBUG_VERBOSE, "ConfigBlobBase: 0x%lx\n", configBlobBase));
 
@@ -839,6 +825,7 @@ DebugDumpUefiConfigStruct (
       DEBUG ((DEBUG_VERBOSE, "\tMemoryProtectionMode: %u\n", flags->Flags.MemoryProtectionMode));
       DEBUG ((DEBUG_VERBOSE, "\tWatchdogEnabled: %u\n", flags->Flags.WatchdogEnabled));
       DEBUG ((DEBUG_VERBOSE, "\tTpmLocalityRegsEnabled: %u\n", flags->Flags.TpmLocalityRegsEnabled));
+      DEBUG ((DEBUG_VERBOSE, "\tTpmLargeBuffersEnabled: %u\n", flags->Flags.TpmLargeBuffersEnabled));
       DEBUG ((DEBUG_VERBOSE, "\tMtrrsInitializedAtLoad: %u\n", flags->Flags.MtrrsInitializedAtLoad));
       DEBUG ((DEBUG_VERBOSE, "\tVmbusDisabled: %u\n", flags->Flags.VmbusDisabled));
       DEBUG ((DEBUG_VERBOSE, "\tForceDmaBounceEnabled: %u\n", flags->Flags.ForceDmaBounceEnabled));
@@ -1018,12 +1005,12 @@ ConfigSetUefiConfigFlags (
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdMediaPresentEnabledByDefault, (UINT8)ConfigFlags->Flags.MediaPresentEnabledByDefault));
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdWatchdogEnabled, (UINT8)ConfigFlags->Flags.WatchdogEnabled));
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdTpmLocalityRegsEnabled, (UINT8)ConfigFlags->Flags.TpmLocalityRegsEnabled));
+  PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdTpmLargeBuffersEnabled, (UINT8)ConfigFlags->Flags.TpmLargeBuffersEnabled));
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdMtrrsInitializedAtLoad, (UINT8)ConfigFlags->Flags.MtrrsInitializedAtLoad));
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdVmbusEnabled, !ConfigFlags->Flags.VmbusDisabled));
 
   //
-  // VMBus requires Hv. PcdHvEnabled was already set from the SEC platform
-  // type PPI in InitializePlatform(). Validate consistency here.
+  // VMBus requires Hv. Platform initialization already selected PcdHvEnabled.
   //
   if (!PcdGetBool (PcdHvEnabled) && !ConfigFlags->Flags.VmbusDisabled) {
     DEBUG ((DEBUG_ERROR, "Invalid config: VMBus enabled but Hv disabled.\n"));
@@ -1202,6 +1189,7 @@ Return Value:
     0,                                                     // UefiConfigHmat
     0,                                                     // UefiConfigIort
     0,                                                     // UefiConfigPcieBarApertures
+    sizeof (UEFI_CONFIG_X64_TIMER_INFORMATION),            // UefiConfigX64TimerInformation
   };
 
   //
@@ -1254,10 +1242,12 @@ Return Value:
 
 --*/
 {
-  UINT32                       stringLength         = 0;
-  UEFI_CONFIG_HEADER           *header              = NULL;
-  UEFI_CONFIG_STRUCTURE_COUNT  *configCount         = NULL;
-  UINT32                       calculatedConfigSize = 0;
+  UINT32                       stringLength = 0;
+  UEFI_CONFIG_HEADER           *header      = NULL;
+  UEFI_CONFIG_STRUCTURE_COUNT  *configCount = NULL;
+  PLATFORM_CONFIG_ITERATOR     Iterator;
+  CONST UEFI_CONFIG_HEADER     *NextHeader;
+  EFI_STATUS                   Status;
 
   //
   // Tracking to see if the config blob has all the required structures.
@@ -1294,60 +1284,35 @@ Return Value:
   } requiredStructures = { 0 };
  #endif
 
-  header = GetStartOfConfigBlob ();
-
-  //
-  // Read the first structure, which must be the structure describing the
-  // total number of structures.
-  //
-  DebugDumpUefiConfigStruct (header);
-  configCount = (UEFI_CONFIG_STRUCTURE_COUNT *)header;
-
-  //
-  // Sanity checks to make sure that the header is correct.
-  //
-  if ((header->Type != UefiConfigStructureCount) ||
-      (configCount->TotalStructureCount <= 1))
-  {
-    DEBUG ((DEBUG_ERROR, "*** Malformed Header (Structure count) \n"));
-    FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
-  }
-
-  if (EFI_ERROR (VerifyStructureLength (header))) {
-    DEBUG ((DEBUG_ERROR, "*** Malformed Header Length (Structure count) \n"));
-    FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
-  }
-
+  configCount = (UEFI_CONFIG_STRUCTURE_COUNT *)GetStartOfConfigBlob ();
+  PEI_FAIL_FAST_IF_FAILED (
+    InitializePlatformConfigIterator (
+      configCount,
+      configCount->TotalConfigBlobSize,
+      &Iterator
+      )
+    );
+  DebugDumpUefiConfigStruct (&configCount->Header);
   PEI_FAIL_FAST_IF_FAILED (PcdSet32S (PcdConfigBlobSize, configCount->TotalConfigBlobSize));
 
-  //
-  // Advance past initial header to other structures.
-  //
-  calculatedConfigSize += header->Length;
-  header                = (UEFI_CONFIG_HEADER *)((UINT64)header + header->Length);
-
-  //
-  // Loop through the remaining structures.
-  //
-  for (UINT64 i = 1; i < configCount->TotalStructureCount; i++) {
+  while ((Status = NextPlatformConfigRecord (&Iterator, &NextHeader)) == EFI_SUCCESS) {
+    header = (UEFI_CONFIG_HEADER *)(UINTN)NextHeader;
     if (EFI_ERROR (VerifyStructureLength (header))) {
       DEBUG ((DEBUG_ERROR, "*** Malformed Header Length\n"));
-      FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
-    }
-
-    if (calculatedConfigSize > configCount->TotalConfigBlobSize) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "Config offset of 0x%x is greater than the actual size of 0x%x\n",
-        calculatedConfigSize,
-        configCount->TotalConfigBlobSize
-        ));
       FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
     }
 
     DebugDumpUefiConfigStruct (header);
 
     switch (header->Type) {
+      case UefiConfigX64TimerInformation:
+      {
+ #if defined (MDE_CPU_AARCH64)
+        DEBUG ((DEBUG_ERROR, "X64 timer information supplied to AARCH64 firmware\n"));
+        FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
+ #endif
+        break;
+      }
       case UefiConfigBiosInformation:
       {
         UEFI_CONFIG_BIOS_INFORMATION  *biosInfo = (UEFI_CONFIG_BIOS_INFORMATION *)header;
@@ -1765,18 +1730,14 @@ Return Value:
         break;
       }
     }
+  }
 
-    calculatedConfigSize += header->Length;
-    header                = (UEFI_CONFIG_HEADER *)((UINT64)header + header->Length);
+  if (Status != EFI_NOT_FOUND) {
+    PEI_FAIL_FAST_IF_FAILED (Status);
   }
 
   if (requiredStructures.AsUINT64 != AllStructuresFound) {
     DEBUG ((DEBUG_ERROR, "Missing required structures, found structures: 0x%x\n", requiredStructures.AsUINT64));
-    FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
-  }
-
-  if (configCount->TotalConfigBlobSize != calculatedConfigSize) {
-    DEBUG ((DEBUG_ERROR, "Reported config size of 0x%x did not match actual size of 0x%x\n", configCount->TotalConfigBlobSize, calculatedConfigSize));
     FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
   }
 
@@ -1793,7 +1754,7 @@ GetConfiguration (
 
 Routine Description:
 
-    Gets the configuraton from the loader.
+    Gets the configuration from the loader.
 
 Arguments:
 

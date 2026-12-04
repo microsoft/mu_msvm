@@ -1,5 +1,5 @@
 ## @file
-# Minimal Stuart CI settings for MsvmPkg source checks.
+# Minimal Stuart CI settings for firmware source checks.
 #
 # Copyright (c) Microsoft Corporation.
 # SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -22,7 +22,7 @@ class Settings(CiBuildSettingsManager, SetupSettingsManager, UpdateSettingsManag
         self.ActualArchitectures = []
 
     def GetPackagesSupported(self):
-        return ("MsvmPkg",)
+        return ("MsvmPkg", "VmPlatformPkg")
 
     def GetArchitecturesSupported(self):
         return ("X64", "AARCH64")
