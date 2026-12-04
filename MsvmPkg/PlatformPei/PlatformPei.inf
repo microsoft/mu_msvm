@@ -62,6 +62,7 @@
     PeiServicesTablePointerLib
     PcdLib
     ResourcePublicationLib
+    PlatformConfigLib
 
 [LibraryClasses.X64]
     HostVisibilityLib

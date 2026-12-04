@@ -22,6 +22,7 @@
 #include <Ppi/TemporaryRamSupport.h>
 #include <BiosInterface.h>
 #include <IsolationTypes.h>
+#include <MsvmPlatformTimer.h>
 #include "SecP.h"
 
 #define SEC_IDT_ENTRY_COUNT  46
@@ -1113,22 +1114,14 @@ Return Value:
   UINT32                Index;
   UINT32                Vector;
 
-  DEBUG ((DEBUG_VERBOSE, "\x1b"));  // clear screen and scrollback
-  DEBUG ((DEBUG_VERBOSE, "c\x1b"));
-  DEBUG ((DEBUG_VERBOSE, "[3J"));
-  DEBUG ((
-    DEBUG_VERBOSE,
-    ">>> SecCoreStartupWithStack @ %p (%p, %p)\n",
-    SecCoreStartupWithStack,
-    BootFv,
-    TopOfCurrentStack
-    ));
-
   //
   // Initialize floating point operating environment
   // to be compliant with UEFI spec.
   //
   InitializeFloatingPointUnits ();
+  // SEC does not run library constructors. Use the existing register handoff,
+  // not CPUID, before the isolation exception handlers are installed.
+  InitializePlatformTimer (IsolationConfiguration->IsolationType);
 
   //
   // Initialize IDT.  No valid vectors exist, so mark every entry as invalid.
@@ -1189,6 +1182,17 @@ Return Value:
   IdtDescriptor.Limit = (UINT16)(sizeof (IdtTableInStack.IdtTable) - 1);
 
   AsmWriteIdtr (&IdtDescriptor);
+
+  DEBUG ((DEBUG_VERBOSE, "\x1b"));  // clear screen and scrollback
+  DEBUG ((DEBUG_VERBOSE, "c\x1b"));
+  DEBUG ((DEBUG_VERBOSE, "[3J"));
+  DEBUG ((
+    DEBUG_VERBOSE,
+    ">>> SecCoreStartupWithStack @ %p (%p, %p)\n",
+    SecCoreStartupWithStack,
+    BootFv,
+    TopOfCurrentStack
+    ));
 
   //
   // |-------------|       <-- TopOfCurrentStack

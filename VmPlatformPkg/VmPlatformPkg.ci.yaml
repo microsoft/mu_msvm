@@ -1,0 +1,12 @@
+## @file
+# Source checks for reusable VM platform components.
+#
+# Copyright (c) Microsoft Corporation.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+{
+    "UncrustifyCheck": {
+        "AuditOnly": false,
+        "OutputFileDiffs": false
+    }
+}

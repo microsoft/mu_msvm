@@ -1,0 +1,2 @@
+# Match the firmware source-check line-ending convention.
+* text=auto eol=crlf

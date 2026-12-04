@@ -1,0 +1,34 @@
+## @file
+# Phase-independent loader configuration policy and bounded record traversal.
+# Copyright (c) Microsoft Corporation.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = PlatformConfigLib
+  FILE_GUID = 0905a315-7ced-4912-9df2-72509cc98ab9
+  MODULE_TYPE = BASE
+  LIBRARY_CLASS = PlatformConfigLib
+
+[Sources]
+  PlatformConfigLib.c
+  Parse.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MsvmPkg/MsvmPkg.dec
+
+[LibraryClasses]
+  PcdLib
+  BaseLib
+  IoLib
+
+[FixedPcd]
+  gMsvmPkgTokenSpaceGuid.PcdBiosBaseAddress
+
+[FixedPcd.X64]
+  gMsvmPkgTokenSpaceGuid.PcdFdBaseAddress
+  gMsvmPkgTokenSpaceGuid.PcdFdSize
+
+[FixedPcd.AARCH64]
+  gMsvmPkgTokenSpaceGuid.PcdSystemMemoryBaseAddress

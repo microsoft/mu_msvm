@@ -15,6 +15,7 @@
 #include <Library/DebugAgentLib.h>
 #include <Ppi/TemporaryRamSupport.h>
 #include <Ppi/SecPlatformType.h>
+#include <Library/PlatformConfigLib.h>
 
 VOID
 SetGuestOsId (
@@ -151,6 +152,27 @@ Return Value:
 --*/
 {
   EFI_SEC_PEI_HAND_OFF  SecCoreData;
+  BOOLEAN               HvEnabled;
+
+  ArmEnableVFP ();
+  if ((PlatformType != MsvmSecPlatformHyperV) &&
+      (PlatformType != MsvmSecPlatformGeneric))
+  {
+    PlatformConfigFailFast ();
+  }
+
+  if (EFI_ERROR (
+        ReadPlatformConfiguration (
+          (PlatformType == MsvmSecPlatformHyperV),
+          &HvEnabled,
+          NULL
+          )
+        ))
+  {
+    PlatformConfigFailFast ();
+  }
+
+  mSecPlatformTypePpi.PlatformType = HvEnabled ? MsvmSecPlatformHyperV : MsvmSecPlatformGeneric;
 
   // Assume running putty so first "reset terminal" and "clear scrollback".
   static const CHAR8  sequence[] = { 0x1B, 'c', 0x1b, '[', '3', 'J', 0 };
@@ -165,26 +187,6 @@ Return Value:
     TopOfCurrentStack,
     PlatformType
     ));
-
-  //
-  // Store the platform type for the PPI so PEI modules can access it.
-  // Fail immediately if the loader passed an unrecognized platform type.
-  //
-  if ((PlatformType != MsvmSecPlatformHyperV) &&
-      (PlatformType != MsvmSecPlatformGeneric))
-  {
-    DEBUG ((DEBUG_ERROR, "Unrecognized platform type: 0x%llx\n", PlatformType));
-    ASSERT (FALSE);
-    CpuDeadLoop ();
-  }
-
-  mSecPlatformTypePpi.PlatformType = (MSVM_SEC_PLATFORM_TYPE)PlatformType;
-
-  //
-  // Initialize floating point operating environment
-  // to be compliant with UEFI spec.
-  //
-  ArmEnableVFP ();
 
   //
   // |-------------|       <-- TopOfCurrentStack
@@ -219,7 +221,7 @@ Return Value:
   // Set the guest OS ID so that hypercalls are possible.
   // Only do this when running under Hyper-V.
   //
-  if (PlatformType == MsvmSecPlatformHyperV) {
+  if (HvEnabled) {
     SetGuestOsId ();
   }
 

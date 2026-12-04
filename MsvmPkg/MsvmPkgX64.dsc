@@ -136,6 +136,9 @@
   StackCheckLib|MdePkg/Library/StackCheckLib/StackCheckLib.inf
   SynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
   TimerLib|MsvmPkg/Library/HvTimerLib/HvTimerLib.inf
+  NestedInterruptTplLib|VmPlatformPkg/Library/NestedInterruptTplLib/NestedInterruptTplLib.inf
+  PlatformConfigLib|MsvmPkg/Library/PlatformConfigLib/PlatformConfigLib.inf
+  PlatformTimerLib|MsvmPkg/Library/PlatformTimerLib/PlatformTimerLib.inf
   Tpm2HelpLib|SecurityPkg/Library/Tpm2HelpLib/Tpm2HelpLib.inf
   SortLib|MdeModulePkg/Library/BaseSortLib/BaseSortLib.inf
   UefiDecompressLib|MdePkg/Library/BaseUefiDecompressLib/BaseUefiDecompressLib.inf
@@ -226,7 +229,7 @@
 #
 [LibraryClasses.common.PEI_CORE]
   AdvancedLoggerLib|AdvLoggerPkg/Library/AdvancedLoggerLib/PeiCore/AdvancedLoggerLib.inf
-  PeiCoreEntryPoint|MdePkg/Library/PeiCoreEntryPoint/PeiCoreEntryPoint.inf
+  PeiCoreEntryPoint|MsvmPkg/Library/CoreEntryPointLib/Pei.inf
 
 #
 # Library instance overrides just for PEIMs
@@ -291,7 +294,7 @@
 #
 [LibraryClasses.common.DXE_CORE]
   AdvancedLoggerLib|AdvLoggerPkg/Library/AdvancedLoggerLib/DxeCore/AdvancedLoggerLib.inf
-  DxeCoreEntryPoint|MdePkg/Library/DxeCoreEntryPoint/DxeCoreEntryPoint.inf
+  DxeCoreEntryPoint|MsvmPkg/Library/CoreEntryPointLib/Dxe.inf
   HobLib|MdePkg/Library/DxeCoreHobLib/DxeCoreHobLib.inf
   MemoryAllocationLib|MdeModulePkg/Library/DxeCoreMemoryAllocationLib/DxeCoreMemoryAllocationLib.inf
 ##MSChange Begin
@@ -962,6 +965,7 @@
   MsvmPkg/PlatformDeviceStateHelper/PlatformDeviceStateHelper.inf
   MsvmPkg/SmbiosPlatformDxe/SmbiosPlatformDxe.inf
   MsvmPkg/StorvscDxe/StorvscDxe.inf
+  VmPlatformPkg/GenericLocalApicTimerDxe/LocalApicTimerDxe.inf
   MsvmPkg/SynicTimerDxe/SynicTimerDxe.inf
   MsvmPkg/SynthKeyDxe/SynthKeyDxe.inf
   MsvmPkg/VariableDxe/VariableDxe.inf

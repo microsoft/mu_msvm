@@ -1,0 +1,27 @@
+## @file
+# X64 PEI core entry with explicit early clock initialization.
+# Copyright (c) Microsoft Corporation.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+#Override : 00000002 | MdePkg/Library/PeiCoreEntryPoint/PeiCoreEntryPoint.inf | 6f6744f2d2a5d120783ccbea6bfa0770 | 2026-12-03T21-27-58 | 17647f6d13d9365a96b10c909b6fe58014a2b096
+
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = MsvmPeiCoreEntryPoint
+  FILE_GUID = 9a7ce171-85b2-44de-ab49-bb8b92ddf83e
+  MODULE_TYPE = PEI_CORE
+  LIBRARY_CLASS = PeiCoreEntryPoint|PEI_CORE
+
+[Sources]
+  Pei.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MsvmPkg/MsvmPkg.dec
+  VmPlatformPkg/VmPlatformPkg.dec
+
+[LibraryClasses]
+  PlatformConfigLib
+  PlatformTimerLib
+  StackCheckLib

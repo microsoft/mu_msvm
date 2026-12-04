@@ -1,0 +1,19 @@
+## @file
+# Reusable virtual-machine platform components.
+#
+# Copyright (c) Microsoft Corporation.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION = 0x00010005
+  PACKAGE_NAME = VmPlatformPkg
+  PACKAGE_GUID = 19e38b44-68aa-497b-93b4-bd10eb927d0e
+  PACKAGE_VERSION = 0.1
+
+[Includes]
+  Include
+
+[LibraryClasses]
+  NestedInterruptTplLib|Include/Library/NestedInterruptTplLib.h
+  PlatformTimerLib|Include/Library/PlatformTimerLib.h
