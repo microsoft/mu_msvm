@@ -115,6 +115,8 @@
     gMsvmPkgTokenSpaceGuid.PcdSmbiosSystemSKUNumberSize
     gMsvmPkgTokenSpaceGuid.PcdSmbiosSystemFamilyStr
     gMsvmPkgTokenSpaceGuid.PcdSmbiosSystemFamilySize
+    gMsvmPkgTokenSpaceGuid.PcdSmbiosFirmwareNameStr
+    gMsvmPkgTokenSpaceGuid.PcdSmbiosFirmwareNameSize
     gMsvmPkgTokenSpaceGuid.PcdSmbiosBaseSerialNumberStr
     gMsvmPkgTokenSpaceGuid.PcdSmbiosBaseSerialNumberSize
     gMsvmPkgTokenSpaceGuid.PcdSmbiosChassisSerialNumberStr

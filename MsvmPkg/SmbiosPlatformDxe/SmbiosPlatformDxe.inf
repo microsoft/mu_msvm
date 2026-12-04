@@ -46,6 +46,9 @@
 
 [Guids]
 
+[FixedPcd]
+    gMsvmPkgTokenSpaceGuid.PcdMsvmFirmwareBaseVersion          ## CONSUMES
+
 [Pcd]
     gMsvmPkgTokenSpaceGuid.PcdLegacyMemoryMap                   ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdMemoryMapPtr                      ## CONSUMES
@@ -63,6 +66,8 @@
     gMsvmPkgTokenSpaceGuid.PcdSmbiosSystemSKUNumberSize         ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdSmbiosSystemFamilyStr             ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdSmbiosSystemFamilySize            ## CONSUMES
+    gMsvmPkgTokenSpaceGuid.PcdSmbiosFirmwareNameStr             ## CONSUMES
+    gMsvmPkgTokenSpaceGuid.PcdSmbiosFirmwareNameSize            ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdSmbiosBaseSerialNumberStr         ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdSmbiosBaseSerialNumberSize        ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdSmbiosChassisSerialNumberStr      ## CONSUMES
