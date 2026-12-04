@@ -21,13 +21,12 @@
 #include <stddef.h>
 #include "StaticAssert1.h"
 
-#define MAJOR_RELEASE_VERSION  4
-#define MINOR_RELEASE_VERSION  1
 #if defined (DEBUG_PLATFORM)
-static CHAR8  RELEASE_VERSION_STRING[] = "Hyper-V UEFI DEBUG BUILD";
+#define RELEASE_VERSION_PREFIX  " UEFI Debug v"
 #else
-static CHAR8  RELEASE_VERSION_STRING[] = "Hyper-V UEFI Release v4.1";
+#define RELEASE_VERSION_PREFIX  " UEFI Release v"
 #endif
+static CHAR8  RELEASE_VERSION_STRING[BiosInterfaceSmbiosStringMax + sizeof (RELEASE_VERSION_PREFIX) + FixedPcdGetSize (PcdMsvmFirmwareBaseVersion)];
 static CHAR8  RELEASE_DATE_STRING[] = "mm/dd/yyyy";
 
 //
@@ -465,13 +464,45 @@ Return Value:
         0x1C       // TargetContentDistributionEnabled, UefiSpecificationSupported, VirtualMachineSupported
       },
 
-      MAJOR_RELEASE_VERSION,
-      MINOR_RELEASE_VERSION,
+      0xFF,
+      0xFF,
       0xFF,      // no field upgradeable embedded controller firmware
       0xFF,      // no field upgradeable embedded controller firmware
       { 0 },     // Extended Bios ROM Size
     }
   };
+  CONST CHAR8  *buildVersion = FixedPcdGetPtr (PcdMsvmFirmwareBaseVersion);
+  CHAR8        *minorVersion;
+  UINTN        majorRelease;
+  UINTN        minorRelease;
+  CONST CHAR8  *firmwareName = (CONST CHAR8 *)(UINTN)PcdGet64 (PcdSmbiosFirmwareNameStr);
+  UINT32       nameSize      = PcdGet32 (PcdSmbiosFirmwareNameSize);
+  UINTN        nameIndex;
+
+  if ((firmwareName == NULL) || (nameSize <= 1) || (nameSize > BiosInterfaceSmbiosStringMax + 1) || (firmwareName[nameSize - 1] != '\0')) {
+    firmwareName = "Hyper-V";
+  } else {
+    for (nameIndex = 0; nameIndex < nameSize - 1; nameIndex++) {
+      if ((firmwareName[nameIndex] < ' ') || (firmwareName[nameIndex] > '~')) {
+        firmwareName = "Hyper-V";
+        break;
+      }
+    }
+  }
+
+  AsciiStrCpyS (RELEASE_VERSION_STRING, sizeof (RELEASE_VERSION_STRING), firmwareName);
+  AsciiStrCatS (RELEASE_VERSION_STRING, sizeof (RELEASE_VERSION_STRING), RELEASE_VERSION_PREFIX);
+  AsciiStrCatS (RELEASE_VERSION_STRING, sizeof (RELEASE_VERSION_STRING), buildVersion);
+
+  if ((buildVersion[0] >= '0') && (buildVersion[0] <= '9') &&
+      !RETURN_ERROR (AsciiStrDecimalToUintnS (buildVersion, &minorVersion, &majorRelease)) &&
+      (*minorVersion == '.') && (minorVersion[1] >= '0') && (minorVersion[1] <= '9') &&
+      !RETURN_ERROR (AsciiStrDecimalToUintnS (minorVersion + 1, NULL, &minorRelease)) &&
+      (majorRelease < 0xFF) && (minorRelease < 0xFF))
+  {
+    biosInformation.Formatted.SystemBiosMajorRelease = (UINT8)majorRelease;
+    biosInformation.Formatted.SystemBiosMinorRelease = (UINT8)minorRelease;
+  }
 
   //
   // Fill in build date as release date.
@@ -526,7 +557,7 @@ Return Value:
     SMBIOS_TABLE_TYPE1    Formatted;
     CHAR8                 Unformed[BiosInterfaceSmbiosStringMax + 1 + // Manufacturer
                                    BiosInterfaceSmbiosStringMax + 1 + // Product Name
-                                   BiosInterfaceSmbiosStringMax + 1 + // Version
+                                   sizeof (RELEASE_VERSION_STRING) +
                                    BiosInterfaceSmbiosStringMax + 1 + // Serial Number
                                    BiosInterfaceSmbiosStringMax + 1 + // SKU Number
                                    BiosInterfaceSmbiosStringMax + 1 + // Family

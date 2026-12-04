@@ -1204,6 +1204,7 @@ Return Value:
     0,                                                     // UefiConfigHmat
     0,                                                     // UefiConfigIort
     0,                                                     // UefiConfigPcieBarApertures
+    0,
   };
 
   //
@@ -1465,6 +1466,22 @@ Return Value:
         GetSmbiosStructureStringLength (header->Length, systemFamily->SystemFamily, &stringLength);
         PEI_FAIL_FAST_IF_FAILED (PcdSet64S (PcdSmbiosSystemFamilyStr, (UINT64)systemFamily->SystemFamily));
         PEI_FAIL_FAST_IF_FAILED (PcdSet32S (PcdSmbiosSystemFamilySize, stringLength));
+        break;
+      }
+      case UefiConfigSmbiosFirmwareName:
+      {
+        UEFI_CONFIG_SMBIOS_FIRMWARE_NAME  *firmwareName = (UEFI_CONFIG_SMBIOS_FIRMWARE_NAME *)header;
+        UINTN                             availableSize = header->Length - sizeof (*firmwareName);
+        UINTN                             nameLength    = AsciiStrnLenS ((CHAR8 *)firmwareName->FirmwareName, MIN (availableSize, BiosInterfaceSmbiosStringMax + 1));
+
+        if ((nameLength > BiosInterfaceSmbiosStringMax) || (nameLength == availableSize)) {
+          PEI_FAIL_FAST_IF_FAILED (PcdSet64S (PcdSmbiosFirmwareNameStr, 0));
+          PEI_FAIL_FAST_IF_FAILED (PcdSet32S (PcdSmbiosFirmwareNameSize, 0));
+        } else {
+          PEI_FAIL_FAST_IF_FAILED (PcdSet64S (PcdSmbiosFirmwareNameStr, (UINT64)firmwareName->FirmwareName));
+          PEI_FAIL_FAST_IF_FAILED (PcdSet32S (PcdSmbiosFirmwareNameSize, (UINT32)nameLength + 1));
+        }
+
         break;
       }
       case UefiConfigSmbiosBaseSerialNumber:

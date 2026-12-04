@@ -38,6 +38,21 @@ MsvmPkg provides UEFI firmware for Microsoft's virtualization platforms, includi
 - Testing confidential computing scenarios
 - Need compatibility with isolated workloads
 
+## SMBIOS Firmware Identity
+
+SMBIOS reports `<name> UEFI <Debug|Release> v<version>`, for example
+`Hyper-V UEFI Release v26.0`. The build's `PcdMsvmFirmwareBaseVersion` supplies the
+version; Vendor remains `Microsoft Corporation`.
+
+Loaders may supply `UEFI_CONFIG_SMBIOS_FIRMWARE_NAME` (`0x29`), defined in
+[BiosInterface.h](../Include/BiosInterface.h), with a null-terminated printable
+ASCII name of at most 32 characters. Pad the record to an 8-byte boundary.
+Missing, empty, or invalid name strings fall back to `Hyper-V`; IGVM also keeps
+this default. The loader cannot change the build's version or flavor.
+
+The composed string also supplies the Type 1 and Type 3 default versions.
+An explicit loader-supplied Type 1 System Version still takes precedence.
+
 ## Getting Help
 
 - **Build Issues:** See [BUILDING.md](BUILDING.md)
