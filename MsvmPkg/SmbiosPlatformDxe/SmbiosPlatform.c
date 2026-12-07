@@ -78,6 +78,32 @@ typedef struct {
 } ADD_MEMORY_REGIONS_CONTEXT;
 
 //
+// Context structure for AccumulateMemoryRegionsFromMemoryRange function: the
+// first pass counts the SMBIOS memory regions AND sums the RAM, so the type 16
+// Maximum Capacity can report the RAM the memory map holds (as QEMU's
+// smbios_build_type_16_table does) instead of 0.
+//
+typedef struct {
+  UINT64    Regions;
+  UINT64    RamBytes;
+} ACCUMULATE_MEMORY_REGIONS_CONTEXT;
+
+//
+// The address fields shared by type 19 and type 20 (DSP0134 3.8.0 7.20 and
+// 7.21). The standard pair is in KiB and names the LAST KiB of the range;
+// FFFF FFFFh in both moves the range to the extended pair, in bytes, whose
+// end is the LAST byte. Whichever pair is unused must hold zeros (extended)
+// or FFFF FFFFh (standard). Returned by value: the SMBIOS structs are packed,
+// so a pointer to one of their QWORD fields would be unaligned.
+//
+typedef struct {
+  UINT32    StartingAddress;
+  UINT32    EndingAddress;
+  UINT64    ExtendedStartingAddress;
+  UINT64    ExtendedEndingAddress;
+} SMBIOS_MAPPED_ADDRESS_RANGE;
+
+//
 // Callback definition for EnumerateMemoryRanges function.
 //
 typedef
@@ -1090,7 +1116,8 @@ AddPhysicalMemoryArray (
   IN  EFI_SMBIOS_PROTOCOL  *Smbios,
   IN  EFI_SMBIOS_HANDLE    MemoryErrorHandle,
   OUT EFI_SMBIOS_HANDLE    *PhysicalMemoryArrayHandle,
-  IN  UINT16               PhysicalMemoryArraySize
+  IN  UINT16               PhysicalMemoryArraySize,
+  IN  UINT64               RamBytes
   )
 
 /*++
@@ -1109,6 +1136,9 @@ Arguments:
     PhysicalMemoryArrayHandle - Returns the handle of the newly added structure.
 
     PhysicalMemoryArraySize - The size of the Physical Memory Array.
+
+    RamBytes - The RAM the memory map holds, in bytes; reported as the
+        array's Maximum Capacity.
 
 Return Value:
 
@@ -1130,7 +1160,7 @@ Return Value:
       MemoryArrayLocationSystemBoard, // Location
       MemoryArrayUseSystemMemory,     // Use
       MemoryErrorCorrectionNone,      // Memory Error Correction
-      0x80000000,                     // Maximum Capacity - unknown
+      0,                              // Maximum Capacity - set below
       SMBIOS_HANDLE_PI_RESERVED,      // Memory Error Information Handle
       0,                              // Number of Memory Devices
       0                               // Extended Maximum Capacity
@@ -1148,9 +1178,74 @@ Return Value:
   physicalMemoryArray.Formatted.NumberOfMemoryDevices        = PhysicalMemoryArraySize;
 
   //
+  // DSP0134 3.8.0 7.17: Maximum Capacity is in KiB, and 2 TiB (8000 0000h KiB)
+  // or more goes to Extended Maximum Capacity in bytes, with 8000 0000h left
+  // in Maximum Capacity; otherwise the extended field must be zero. The value
+  // is the RAM of the memory map, as QEMU v11.0.0 hw/smbios/smbios.c
+  // smbios_build_type_16_table reports ram_size. A hot-add window above it is
+  // not counted: guests take hot-add from ACPI, not from this field.
+  //
+  if ((RamBytes / SIZE_1KB) < 0x80000000ULL) {
+    physicalMemoryArray.Formatted.MaximumCapacity         = (UINT32)(RamBytes / SIZE_1KB);
+    physicalMemoryArray.Formatted.ExtendedMaximumCapacity = 0;
+  } else {
+    physicalMemoryArray.Formatted.MaximumCapacity         = 0x80000000;
+    physicalMemoryArray.Formatted.ExtendedMaximumCapacity = RamBytes;
+  }
+
+  //
   // Add the structure to the SMBIOS table.
   //
   return AddStructure (Smbios, &physicalMemoryArray, NULL, PhysicalMemoryArrayHandle);
+}
+
+SMBIOS_MAPPED_ADDRESS_RANGE
+MappedAddressRange (
+  IN  UINT64  BaseAddress,
+  IN  UINT64  Size
+  )
+
+/*++
+
+Routine Description:
+
+    Computes the type 19/20 address fields for a range (DSP0134 3.8.0 7.20,
+    7.21; QEMU v11.0.0 smbios_build_type_19_table uses the same rule).
+
+Arguments:
+
+    BaseAddress - The first byte of the range.
+
+    Size - The length of the range in bytes, at least 1 (the callers add no
+        structure for an empty range).
+
+Return Value:
+
+    The standard pair in KiB when both the first and the last KiB fit below
+    FFFF FFFFh (which is reserved to mean "see the extended pair"), else
+    FFFF FFFFh in both with the extended pair in bytes. The end is always the
+    last KiB or byte of the range, never one past it.
+
+--*/
+{
+  SMBIOS_MAPPED_ADDRESS_RANGE  range;
+  UINT64                       lastAddress = BaseAddress + Size - 1;
+  UINT64                       startKb     = BaseAddress / SIZE_1KB;
+  UINT64                       endKb       = lastAddress / SIZE_1KB;
+
+  if ((startKb < MAX_UINT32) && (endKb < MAX_UINT32)) {
+    range.StartingAddress         = (UINT32)startKb;
+    range.EndingAddress           = (UINT32)endKb;
+    range.ExtendedStartingAddress = 0;
+    range.ExtendedEndingAddress   = 0;
+  } else {
+    range.StartingAddress         = MAX_UINT32;
+    range.EndingAddress           = MAX_UINT32;
+    range.ExtendedStartingAddress = BaseAddress;
+    range.ExtendedEndingAddress   = lastAddress;
+  }
+
+  return range;
 }
 
 BOOLEAN
@@ -1211,35 +1306,17 @@ Return Value:
     }
   };
 
-  UINT64   endAddress      = BaseAddress + Size;
-  UINT64   endAddressInKb  = (endAddress / 1024) + ((endAddress % 1024) > 0);
-  UINT64   baseAddressInKb = BaseAddress / 1024;
-  BOOLEAN  result          = FALSE;
+  SMBIOS_MAPPED_ADDRESS_RANGE  range  = MappedAddressRange (BaseAddress, Size);
+  BOOLEAN                      result = FALSE;
 
   //
-  // The non-extended addresses for the type 19 structure only support 32 bit
-  // addresses specified in kilobyte units.  This means we can declare memory up to
-  // 1K below 4 terabytes using the non-extended, and for anything larger we
-  // need to use the extended fields.
+  // Every field is written on every call: the structure is static, so a field
+  // left alone would carry the previous range's value.
   //
-  // Extended Addresses were added in SMBIOS v2.7
-  //
-  if ((BaseAddress > (BASE_4TB - SIZE_1KB)) || (endAddress > (BASE_4TB - SIZE_1KB))) {
-    //
-    // Use the extended addresses, which are in byte units, not kilobyte like
-    // the non-extended.
-    //
-    memoryArrayMappedAddress.Formatted.StartingAddress         = 0xFFFFFFFF;
-    memoryArrayMappedAddress.Formatted.EndingAddress           = 0xFFFFFFFF;
-    memoryArrayMappedAddress.Formatted.ExtendedStartingAddress = BaseAddress;
-    memoryArrayMappedAddress.Formatted.ExtendedEndingAddress   = endAddress;
-  } else {
-    //
-    // Size is small enough to be represented in the non-extended addresses.
-    //
-    memoryArrayMappedAddress.Formatted.StartingAddress = (UINT32)baseAddressInKb;
-    memoryArrayMappedAddress.Formatted.EndingAddress   = (UINT32)endAddressInKb;
-  }
+  memoryArrayMappedAddress.Formatted.StartingAddress         = range.StartingAddress;
+  memoryArrayMappedAddress.Formatted.EndingAddress           = range.EndingAddress;
+  memoryArrayMappedAddress.Formatted.ExtendedStartingAddress = range.ExtendedStartingAddress;
+  memoryArrayMappedAddress.Formatted.ExtendedEndingAddress   = range.ExtendedEndingAddress;
 
   memoryArrayMappedAddress.Formatted.MemoryArrayHandle = PhysicalMemoryArrayHandle;
 
@@ -1479,34 +1556,16 @@ Return Value:
     }
   };
 
-  UINT64  endAddress      = BaseAddress + Size;
-  UINT64  endAddressInKb  = (endAddress / 1024) + ((endAddress % 1024) > 0);
-  UINT64  baseAddressInKb = BaseAddress / 1024;
+  SMBIOS_MAPPED_ADDRESS_RANGE  range = MappedAddressRange (BaseAddress, Size);
 
   //
-  // The non-extended addresses for the type 20 structure only support 32 bit
-  // addresses specified in kilobyte units.  This means we can declare memory up to
-  // 1K below 4 terabytes using the non-extended, and for anything larger we
-  // need to use the extended fields.
+  // Every field is written on every call: the structure is static, so a field
+  // left alone would carry the previous range's value.
   //
-  // Extended Addresses were added in SMBIOS v2.7
-  //
-  if ((BaseAddress > (BASE_4TB - SIZE_1KB)) || (endAddress > (BASE_4TB - SIZE_1KB))) {
-    //
-    // Use the extended addresses, which are in byte units, not kilobyte like
-    // the non-extended.
-    //
-    memoryDeviceMappedAddress.Formatted.StartingAddress         = 0xFFFFFFFF;
-    memoryDeviceMappedAddress.Formatted.EndingAddress           = 0xFFFFFFFF;
-    memoryDeviceMappedAddress.Formatted.ExtendedStartingAddress = BaseAddress;
-    memoryDeviceMappedAddress.Formatted.ExtendedEndingAddress   = endAddress;
-  } else {
-    //
-    // Size is small enough to use the non-extended addresses.
-    //
-    memoryDeviceMappedAddress.Formatted.StartingAddress = (UINT32)baseAddressInKb;
-    memoryDeviceMappedAddress.Formatted.EndingAddress   = (UINT32)endAddressInKb;
-  }
+  memoryDeviceMappedAddress.Formatted.StartingAddress         = range.StartingAddress;
+  memoryDeviceMappedAddress.Formatted.EndingAddress           = range.EndingAddress;
+  memoryDeviceMappedAddress.Formatted.ExtendedStartingAddress = range.ExtendedStartingAddress;
+  memoryDeviceMappedAddress.Formatted.ExtendedEndingAddress   = range.ExtendedEndingAddress;
 
   memoryDeviceMappedAddress.Formatted.MemoryDeviceHandle             = MemoryDeviceHandle;
   memoryDeviceMappedAddress.Formatted.MemoryArrayMappedAddressHandle =
@@ -1670,8 +1729,9 @@ Arguments:
 
     Range - A pointer to an memory range.
 
-    Context - The context pointer.  Expected to be a UINT64*
-              pointer in which to accumulate the regions.
+    Context - The context pointer.  Expected to be an
+              ACCUMULATE_MEMORY_REGIONS_CONTEXT* in which to accumulate the
+              regions and the RAM bytes.
 
 Return Value:
 
@@ -1679,8 +1739,8 @@ Return Value:
 
 --*/
 {
-  UINT64  *numMemoryRegions = (UINT64 *)Context;
-  UINT64  size;
+  ACCUMULATE_MEMORY_REGIONS_CONTEXT  *accumulated = (ACCUMULATE_MEMORY_REGIONS_CONTEXT *)Context;
+  UINT64                             size;
 
   if (LegacyMemoryMap) {
     size = ((PVM_MEMORY_RANGE)Range)->Length;
@@ -1692,7 +1752,8 @@ Return Value:
   // Compute the number of SMBIOS Memory regions that will represent
   // the size expressed by the memory map range structure.
   //
-  *numMemoryRegions += ((size + gMaxSizePerMemoryDevice - 1) / gMaxSizePerMemoryDevice);
+  accumulated->Regions  += ((size + gMaxSizePerMemoryDevice - 1) / gMaxSizePerMemoryDevice);
+  accumulated->RamBytes += size;
 }
 
 VOID
@@ -1725,6 +1786,7 @@ Return Value:
   CHAR8                       location[LOCATION_STRING_SIZE];
   UINT64                      base;
   UINT64                      size;
+  UINT64                      chunk;
   UINT32                      flags = 0;
 
   if (LegacyMemoryMap) {
@@ -1741,19 +1803,25 @@ Return Value:
   // the maximum number of SMBIOS memory regions is reached.
   //
   while ((context->CurrentRegion < gMaxMemoryRegions) && (size > 0)) {
+    chunk = MIN (size, gMaxSizePerMemoryDevice);
     context->CurrentRegion++;
     NumberToMemoryLocationString ((UINT16)context->CurrentRegion, location);
     AddMemoryRegion (
       context->Smbios,
       base,
-      MIN (size, gMaxSizePerMemoryDevice),
+      chunk,
       flags,
       location,
       context->PhysicalMemoryArrayHandle,
       SMBIOS_HANDLE_PI_RESERVED
       );
-    size -= MIN (size, gMaxSizePerMemoryDevice);
-    base += MIN (size, gMaxSizePerMemoryDevice);
+    //
+    // Advance by the chunk just added: computing it again after the size is
+    // reduced would move the base by the NEXT chunk's length, which differs
+    // for the last, shorter chunk of a range above gMaxSizePerMemoryDevice.
+    //
+    base += chunk;
+    size -= chunk;
   }
 }
 
@@ -1835,12 +1903,13 @@ Return Value:
 
 --*/
 {
-  ADD_MEMORY_REGIONS_CONTEXT  context;
-  UINT32                      memmapSize;
-  VOID                        *memmap;
-  UINT32                      memmapLength;
-  UINT32                      memRangeSize;
-  UINT64                      regions;
+  ADD_MEMORY_REGIONS_CONTEXT         context;
+  UINT32                             memmapSize;
+  VOID                               *memmap;
+  UINT32                             memmapLength;
+  UINT32                             memRangeSize;
+  ACCUMULATE_MEMORY_REGIONS_CONTEXT  accumulated;
+  UINT64                             regions;
 
   BOOLEAN  legacyMemoryMap = PcdGetBool (PcdLegacyMemoryMap);
 
@@ -1857,14 +1926,16 @@ Return Value:
   // starting RAM in the machine. This requires a first pass through the
   // memmap entries.
   //
-  regions = 0;
+  accumulated.Regions  = 0;
+  accumulated.RamBytes = 0;
   EnumerateMemoryRanges (
     legacyMemoryMap,
     memmap,
     memmapLength,
     AccumulateMemoryRegionsFromMemoryRange,
-    (VOID *)&regions
+    (VOID *)&accumulated
     );
+  regions = accumulated.Regions;
 
   //
   // Limit the SMBIOS memory regions to this implementation's maximum.
@@ -1881,7 +1952,8 @@ Return Value:
         Smbios,
         SMBIOS_HANDLE_PI_RESERVED,
         &context.PhysicalMemoryArrayHandle,
-        (UINT16)regions
+        (UINT16)regions,
+        accumulated.RamBytes
         ))
   {
     //
