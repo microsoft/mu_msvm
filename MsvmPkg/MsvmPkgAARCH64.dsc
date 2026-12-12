@@ -652,6 +652,9 @@
   gMsvmPkgTokenSpaceGuid.PcdSmbiosSystemFamilyStr|0x0
   gMsvmPkgTokenSpaceGuid.PcdSmbiosSystemFamilySize|0x0
 
+  gMsvmPkgTokenSpaceGuid.PcdSmbiosFirmwareNameStr|0x0
+  gMsvmPkgTokenSpaceGuid.PcdSmbiosFirmwareNameSize|0x0
+
   # UEFI_CONFIG_SMBIOS_BASE_SERIAL_NUMBER
   gMsvmPkgTokenSpaceGuid.PcdSmbiosBaseSerialNumberStr|0x0
   gMsvmPkgTokenSpaceGuid.PcdSmbiosBaseSerialNumberSize|0x0
