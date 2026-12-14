@@ -382,13 +382,13 @@ AddProcessorCacheInformation (
         continue;
       }
 
-      size           = summary[level].Size / SIZE_1KB;
-      granularity64K = size > SMBIOS_CACHE_SIZE_MAX_SIZE_1K_GRANULARITY;
-      if (granularity64K) {
-        if (size % 64 != 0) {
-          continue;
-        }
+      size = summary[level].Size / SIZE_1KB;
+      if ((size > SMBIOS_CACHE_SIZE_MAX_SIZE_64K_GRANULARITY) && (size % 64 != 0)) {
+        continue;
+      }
 
+      granularity64K = (size > SMBIOS_CACHE_SIZE_MAX_SIZE_1K_GRANULARITY) && (size % 64 == 0);
+      if (granularity64K) {
         size /= 64;
       }
 
@@ -403,7 +403,7 @@ AddProcessorCacheInformation (
       cacheInfo.Formatted.SocketDesignation                = 1;
       cacheInfo.Formatted.CacheConfiguration               = (UINT16)(BIT7 | summary[level].Mode | level);
       cacheInfo.Formatted.MaximumCacheSize.Size            = (UINT16)MIN (size, MAX_INT16);
-      cacheInfo.Formatted.MaximumCacheSize.Granularity64K  = granularity64K;
+      cacheInfo.Formatted.MaximumCacheSize.Granularity64K  = granularity64K || (size > MAX_INT16);
       cacheInfo.Formatted.InstalledSize                    = cacheInfo.Formatted.MaximumCacheSize;
       cacheInfo.Formatted.MaximumCacheSize2.Size           = (UINT32)size;
       cacheInfo.Formatted.MaximumCacheSize2.Granularity64K = granularity64K;

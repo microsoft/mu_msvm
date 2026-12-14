@@ -515,6 +515,24 @@ main (
     );
 
   Reset ();
+  BuildSocket (1, 343, 1, 0);
+  processor = Run (1, 343);
+  Check (
+    (mRecordCount == 3) && (processor.L1CacheHandle == 0x100) &&
+    (mRecords[0].InstalledSize.Size == 0x7FFF) && mRecords[0].InstalledSize.Granularity64K &&
+    (mRecords[0].MaximumCacheSize.Size == 0x7FFF) && mRecords[0].MaximumCacheSize.Granularity64K &&
+    (mRecords[0].InstalledSize2.Size == 32928) && !mRecords[0].InstalledSize2.Granularity64K &&
+    (mRecords[0].MaximumCacheSize2.Size == 32928) && !mRecords[0].MaximumCacheSize2.Granularity64K,
+    "343-core split L1 uses extended 1-KiB size and legacy sentinel"
+    );
+
+  Reset ();
+  l1     = AppendCache (0, (SMBIOS_CACHE_SIZE_MAX_SIZE_64K_GRANULARITY + 1) * SIZE_1KB, 2, 16);
+  socket = AppendProcessor (0, 0, BIT0, 0, 0);
+  AppendProcessor (socket, 1, BIT1, l1, 0);
+  CheckNoRecords (1, 1, "sizes above 2047 MiB still require 64-KiB alignment");
+
+  Reset ();
   BuildSocket (1, 1024, 2, 0);
   Run (1, 2048);
   Check (
