@@ -25,6 +25,9 @@ typedef struct _MSVM_PATINA_CONFIG {
   EFI_PHYSICAL_ADDRESS    GicDistributorBase;
   EFI_PHYSICAL_ADDRESS    GicRedistributorBase;
  #endif
+ #if defined (MDE_CPU_X64)
+  UINT64                  TscFrequency;
+ #endif
 } MSVM_PATINA_CONFIG;
 
 #pragma pack(pop)
@@ -35,6 +38,10 @@ typedef struct _MSVM_PATINA_CONFIG {
 extern EFI_GUID  gMsvmPatinaConfigHobGuid;
 
 #define MSVM_CONFIG_HOB_VERSION_MAJOR  1
+#if defined (MDE_CPU_X64)
+#define MSVM_CONFIG_HOB_VERSION_MINOR  1
+#else
 #define MSVM_CONFIG_HOB_VERSION_MINOR  0
+#endif
 
 #endif // PATINA_CONFIG_HOB_H_
