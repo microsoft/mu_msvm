@@ -2,9 +2,9 @@
     "scope": "global",
     "type": "web",
     "name": "Patina_Dxe_Core",
-    "source": "https://github.com/microsoft/msvm-patina-bins/releases/download/v0.3.2/patina_dxe_core_msvm.zip",
-    "version": "0.3.2",
-    "sha256": "2eae04e29035f7f3204c0680dba831d15cba0aac60424e9cb2eb642304b55b95",
+    "source": "https://github.com/microsoft/msvm-patina-bins/releases/download/v0.3.3/patina_dxe_core_msvm.zip",
+    "version": "0.3.3",
+    "sha256": "e533eeba5975aafa1b21581d48c6acfe4099f0ffaf3a2b739a517db0bb888ec9",
     "internal_path": "/",
     "compression_type": "zip",
     "flags": [
