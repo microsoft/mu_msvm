@@ -186,6 +186,17 @@ Review the resulting changes and rerun the full source-check command before comm
 
 ## Specialized Builds
 
+### Platform Configuration
+
+The platform uses standalone DSC/FDF descriptions and links `BootLogo.bmp` and
+`FrontpageLogo.bmp`.
+
+The platform enables the Mu and Hyper-V compiler defines. X64 GCC builds use
+the 8 MiB flash layout for both DEBUG and RELEASE. Other toolchains and ARM64
+retain their existing flash sizing.
+
+### Debug and Serial Builds
+
 Add these arguments to the development-loop command; use `TARGET=DEBUG` for a debug build:
 
 | Purpose | Additional Argument |
