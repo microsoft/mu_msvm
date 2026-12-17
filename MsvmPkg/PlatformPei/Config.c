@@ -31,6 +31,10 @@
 #include <Library/HobLib.h>
 #include <Library/SafeIntLib.h>
 #include <Library/PlatformConfigLib.h>
+#if defined (MDE_CPU_X64)
+  #include <Hv/HvGuestMsr.h>
+  #include <MsvmPlatformTimer.h>
+#endif
 #include <AcpiReplacementTable.h>
 #include "AllowNamelessAggregate.h"
 #include "AssignStruct.h"
@@ -1812,6 +1816,30 @@ Return Value:
     ASSERT (FALSE);
     return status;
   }
+
+ #if defined (MDE_CPU_X64)
+  CONST UEFI_CONFIG_X64_TIMER_INFORMATION  *timerInformation;
+  MSVM_PATINA_CONFIG                       *patinaConfig;
+  UINT64                                   tscFrequency;
+
+  timerInformation = GetPlatformTimerInformation ();
+  tscFrequency     = (timerInformation != NULL) ?
+                     timerInformation->TscFrequency : AsmReadMsr64 (HvSyntheticMsrTscFrequency);
+  if (tscFrequency == 0) {
+    DEBUG ((DEBUG_ERROR, "*** Invalid TSC frequency\n"));
+    FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
+  }
+
+  patinaConfig = (MSVM_PATINA_CONFIG *)BuildGuidHob (&gMsvmPatinaConfigHobGuid, sizeof (MSVM_PATINA_CONFIG));
+  if (patinaConfig == NULL) {
+    DEBUG ((DEBUG_ERROR, "*** Failed to build MSVM Patina Config HOB\n"));
+    FAIL_FAST_UNEXPECTED_HOST_BEHAVIOR ();
+  }
+
+  patinaConfig->VersionMajor = MSVM_CONFIG_HOB_VERSION_MAJOR;
+  patinaConfig->VersionMinor = MSVM_CONFIG_HOB_VERSION_MINOR;
+  patinaConfig->TscFrequency = tscFrequency;
+ #endif
 
   //
   // Get the address width.

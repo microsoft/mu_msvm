@@ -67,6 +67,7 @@
 [LibraryClasses.X64]
     HostVisibilityLib
     MtrrLib
+    PlatformTimerLib
 
 [LibraryClasses.AARCH64]
     ArmLib
