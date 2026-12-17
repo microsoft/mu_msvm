@@ -127,7 +127,7 @@ Return Value:
   //
   // Inform DSDT of other dynamic configuration.
   //
-  data->ProcessorCount          = PcdGet32 (PcdProcessorCount);
+  data->ProcessorCount          = PcdGetBool (PcdExternalProcessorNamespace) ? 0 : PcdGet32 (PcdProcessorCount);
   data->SerialControllerEnabled = PcdGetBool (PcdSerialControllersEnabled);
   data->TpmEnabled              = PcdGetBool (PcdTpmEnabled);
   data->OempEnabled             = PcdGetBool (PcdLoadOempTable);

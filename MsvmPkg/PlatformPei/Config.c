@@ -1021,6 +1021,7 @@ ConfigSetUefiConfigFlags (
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdForceDmaBounceEnabled, (UINT8)ConfigFlags->Flags.ForceDmaBounceEnabled));
   PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdIpmiEnabled, (UINT8)ConfigFlags->Flags.IpmiEnabled));
   PEI_FAIL_FAST_IF_FAILED (PcdSet16S (PcdSmbiosVersion, ConfigFlags->Flags.Smbios38 ? 0x0308 : 0x0301));
+  PEI_FAIL_FAST_IF_FAILED (PcdSetBoolS (PcdExternalProcessorNamespace, (UINT8)ConfigFlags->Flags.ExternalProcessorNamespace));
 
   //
   // If memory protections are enabled, configure the value into the HOB.

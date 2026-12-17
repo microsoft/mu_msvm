@@ -15,7 +15,8 @@
 # Interface 2.0 uses a combined PEI/DXE firmware volume on X64 and AARCH64.
 major = 2
 # Interface 2.1 adds optional loader-supplied X64 timer information.
-minor = 1
+# Interface 2.2 permits a VMM-provided processor namespace via an SSDT.
+minor = 2
 
 # Release version prefix ("major.minor"). The GitHub release workflow may
 # override this via the BASE_VERSION environment variable and assigns the patch
