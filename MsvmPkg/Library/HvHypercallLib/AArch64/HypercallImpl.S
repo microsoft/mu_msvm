@@ -17,7 +17,7 @@
 // );
 //
 ASM_FUNC(AsmHyperCall)
-    hvc #ARM64_HYPERCALL_IMM16
+    smc #ARM64_HYPERCALL_IMM16
     ret
 
 //
@@ -39,7 +39,7 @@ ASM_FUNC(AsmGetVpRegister64)
     mov x5, #0                      // OUT InputList[0].RegisterValue.Low
     mov x6, #0                      // OUT InputList[0].RegisterValue.High
 
-    hvc #ARM64_HYPERCALL_IMM16
+    smc #ARM64_HYPERCALL_IMM16
 
     ldp x2, x1, [sp], #0x10         // Pop RegisterBuffer into x1
     str x15, [x1]                   // Store result in x15 into *RegisterBuffer
@@ -66,7 +66,7 @@ ASM_FUNC(AsmGetVpRegister)
     mov x5, #0                      // OUT InputList[0].RegisterValue.Low
     mov x6, #0                      // OUT InputList[0].RegisterValue.High
 
-    hvc #ARM64_HYPERCALL_IMM16
+    smc #ARM64_HYPERCALL_IMM16
 
     ldp x2, x1, [sp], #0x10         // Pop RegisterBuffer into x1
     stp x15, x16, [x1], #0x10       // Store 128 bits into *RegisterBuffer
@@ -92,7 +92,7 @@ ASM_FUNC(AsmSetVpRegister64)
     mov x4, #0                      // IN padding to 16 byte alignment
     mov x6, #0                      // IN InputList[0].RegisterValue.High
 
-    hvc #ARM64_HYPERCALL_IMM16
+    smc #ARM64_HYPERCALL_IMM16
 
     and x0, x0, #0xFFFF
 
