@@ -335,6 +335,7 @@
   gMsvmPkgTokenSpaceGuid.PcdForceDmaBounceEnabled|FALSE|BOOLEAN|0x6076
   gMsvmPkgTokenSpaceGuid.PcdIpmiEnabled|FALSE|BOOLEAN|0x6078
   gMsvmPkgTokenSpaceGuid.PcdTpmLargeBuffersEnabled|FALSE|BOOLEAN|0x6079
+  gMsvmPkgTokenSpaceGuid.PcdExternalProcessorNamespace|FALSE|BOOLEAN|0x607C
 
   # UEFI_CONFIG_PROCESSOR_INFORMATION
   gMsvmPkgTokenSpaceGuid.PcdProcessorCount|0x0|UINT32|0x6032

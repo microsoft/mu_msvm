@@ -725,7 +725,8 @@ typedef struct _UEFI_CONFIG_FLAGS {
     UINT64    TpmLargeBuffersEnabled       : 1;
     UINT64    HvDisabled                   : 1; // Opt out of Hyper-V on ordinary boots.
     UINT64    Smbios38                     : 1;
-    UINT64    Reserved                     : 27;
+    UINT64    ExternalProcessorNamespace   : 1; // The VMM supplies all processor objects; the DSDT omits its own.
+    UINT64    Reserved                     : 26;
   } Flags;
 } UEFI_CONFIG_FLAGS;
 

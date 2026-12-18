@@ -91,6 +91,7 @@
     gMsvmPkgTokenSpaceGuid.PcdMadtSize                          ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdNvdimmCount                       ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdProcessorCount                    ## CONSUMES
+    gMsvmPkgTokenSpaceGuid.PcdExternalProcessorNamespace        ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdProcIdleEnabled                   ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdCxlMemoryEnabled                  ## CONSUMES
     gMsvmPkgTokenSpaceGuid.PcdSerialControllersEnabled          ## CONSUMES
