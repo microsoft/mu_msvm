@@ -391,6 +391,9 @@
   gMsvmPkgTokenSpaceGuid.PcdSmbiosMemoryDeviceSerialNumberStr|0x0|UINT64|0x6054
   gMsvmPkgTokenSpaceGuid.PcdSmbiosMemoryDeviceSerialNumberSize|0x0|UINT32|0x6055
 
+  gMsvmPkgTokenSpaceGuid.PcdSmbiosFirmwareNameStr|0x0|UINT64|0x607A
+  gMsvmPkgTokenSpaceGuid.PcdSmbiosFirmwareNameSize|0x0|UINT32|0x607B
+
   # Isolation configuration
   gMsvmPkgTokenSpaceGuid.PcdIsolationArchitecture|0x0|UINT32|0x6056
   gMsvmPkgTokenSpaceGuid.PcdIsolationParavisorPresent|FALSE|BOOLEAN|0x6057
