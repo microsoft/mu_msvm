@@ -26,7 +26,7 @@ ASM_FUNC(HvInvokeDebugger)
     mov     x2, x0                      // supplemental Code: from caller in x0
     mov     x1, 0x1                     // reason: HV_DEBUG_INVOKE_REASON_CLOCK_WATCHDOG
     ldr     x0, =0x000000000001000A     // hypercall input - IsFast = 1, CallCode = 0A
-    hvc     #1
+    smc     #1
     and     x0, x0, #0xFFFF             // isolate result code
     ret
 
@@ -39,7 +39,7 @@ ASM_FUNC(SetGuestOsId)
     mov     x4, #0                      // pad
     mov     x5, #0x0001000000000000     // RegisterValue.Low == HvGuestOsVendorMicrosoft | HvGuestOsMicrosoftUndefined
     mov     x6, #0                      // RegisterValue.High
-    hvc     #1
+    smc     #1
     and     x0, x0, #0xFFFF             // isolate result
     ret
 
