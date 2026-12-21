@@ -422,6 +422,7 @@ SecProcessVirtualMsrRead (
       value = MulDiv64 (AsmReadTsc (), TscMultiplier, TscDivisor);
       break;
 
+    case HvSyntheticMsrTscFrequency:
     case HvSyntheticMsrDebugDeviceOptions:
 
       //
